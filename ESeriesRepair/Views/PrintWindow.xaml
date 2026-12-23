@@ -1,0 +1,77 @@
+<Window x:Class="ESeriesRepair.Views.PrintWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:c="clr-namespace:ESeriesRepair.Controls"
+        xmlns:l="clr-namespace:ESeriesRepair.Localization"
+        Title="{l:T Print.Title}" Icon="../Assets/app.ico" Width="1160" Height="860" MinWidth="820" MinHeight="520"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+    <Window.InputBindings>
+        <KeyBinding Key="P" Modifiers="Control" Command="{Binding PrintCommand}"/>
+        <KeyBinding Key="OemPlus" Modifiers="Control" Command="{Binding ZoomInCommand}"/>
+        <KeyBinding Key="Add" Modifiers="Control" Command="{Binding ZoomInCommand}"/>
+        <KeyBinding Key="OemMinus" Modifiers="Control" Command="{Binding ZoomOutCommand}"/>
+        <KeyBinding Key="Subtract" Modifiers="Control" Command="{Binding ZoomOutCommand}"/>
+    </Window.InputBindings>
+    <DockPanel>
+        <DockPanel DockPanel.Dock="Left" Width="300" Margin="24,20">
+            <StackPanel DockPanel.Dock="Bottom">
+                <DockPanel Margin="0,0,0,12">
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="12,0,0,0">
+                        <Button Style="{StaticResource SubtleButtonStyle}" ToolTip="{l:T Print.ZoomOut}" AutomationProperties.Name="{l:T Print.ZoomOut}" Command="{Binding ZoomOutCommand}">
+                            <TextBlock Style="{StaticResource GlyphStyle}" Text="&#xE71F;"/>
+                        </Button>
+                        <Button Style="{StaticResource SubtleButtonStyle}" ToolTip="{l:T Print.ZoomIn}" AutomationProperties.Name="{l:T Print.ZoomIn}" Command="{Binding ZoomInCommand}">
+                            <TextBlock Style="{StaticResource GlyphStyle}" Text="&#xE8A3;"/>
+                        </Button>
+                    </StackPanel>
+                    <TextBlock Style="{StaticResource SecondaryTextStyle}" VerticalAlignment="Center" Text="{Binding CountText, Mode=OneWay}"/>
+                </DockPanel>
+                <StackPanel Orientation="Horizontal">
+                    <Button Style="{DynamicResource AccentButtonStyle}" MinWidth="120" IsDefault="True" Content="{l:T Print.Print}" Command="{Binding PrintCommand}"/>
+                    <Button Margin="8,0,0,0" MinWidth="90" IsCancel="True" Content="{l:T Common.Cancel}"/>
+                </StackPanel>
+            </StackPanel>
+            <StackPanel>
+                <TextBlock FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding Title, Mode=OneWay}"/>
+                <TextBlock Style="{StaticResource SecondaryTextStyle}" Margin="0,16,0,4" Text="{l:T Print.Printer}"/>
+                <ComboBox x:Name="PrinterBox" HorizontalAlignment="Stretch" AutomationProperties.Name="{l:T Print.Printer}" ItemsSource="{Binding PrinterList}" DisplayMemberPath="Name" SelectedItem="{Binding ChosenPrinter}"/>
+                <TextBlock Style="{StaticResource SecondaryTextStyle}" Margin="0,12,0,4" Text="{l:T Print.Paper}"/>
+                <ComboBox HorizontalAlignment="Stretch" AutomationProperties.Name="{l:T Print.Paper}" ItemsSource="{Binding Papers}" DisplayMemberPath="Name" SelectedItem="{Binding ChosenPaper}"/>
+                <TextBlock Style="{StaticResource SecondaryTextStyle}" Margin="0,12,0,4" Text="{l:T Print.Range}"/>
+                <TextBox AutomationProperties.Name="{l:T Print.Range}" Text="{Binding Range, UpdateSourceTrigger=PropertyChanged}"/>
+                <TextBlock Style="{StaticResource SecondaryTextStyle}" Margin="0,12,0,4" Text="{l:T Print.Copies}"/>
+                <TextBox Width="80" HorizontalAlignment="Left" MaxLength="2" AutomationProperties.Name="{l:T Print.Copies}" Text="{Binding Copies, UpdateSourceTrigger=PropertyChanged}"/>
+                <CheckBox Margin="0,12,0,0" Content="{l:T Print.Duplex}" IsChecked="{Binding IsDuplex}" Visibility="{Binding CanDuplex, Converter={StaticResource BoolToVisibility}}"/>
+                <TextBlock Margin="0,16,0,0" TextWrapping="Wrap" Foreground="{DynamicResource SystemFillColorCriticalBrush}" Text="{Binding Message, Mode=OneWay}"/>
+            </StackPanel>
+        </DockPanel>
+        <Grid Background="{DynamicResource LayerFillColorDefaultBrush}">
+            <ItemsControl x:Name="Sheets" ItemsSource="{Binding Pages}" Focusable="False" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.ScrollUnit="Pixel">
+                <ItemsControl.Template>
+                    <ControlTemplate TargetType="ItemsControl">
+                        <ScrollViewer CanContentScroll="True" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" Padding="24,8">
+                            <ItemsPresenter/>
+                        </ScrollViewer>
+                    </ControlTemplate>
+                </ItemsControl.Template>
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <VirtualizingStackPanel/>
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <StackPanel Margin="0,8" HorizontalAlignment="Center">
+                            <!-- Paper is white, whatever the theme is -->
+                            <Border Background="White" BorderBrush="#60808080" BorderThickness="1">
+                                <c:SheetView IsHitTestVisible="False" Stretch="Uniform" Page="{Binding}"
+                                             Width="{Binding DataContext.SheetWidth, RelativeSource={RelativeSource AncestorType=Window}}" Height="{Binding DataContext.SheetHeight, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                            </Border>
+                            <TextBlock Style="{StaticResource SecondaryTextStyle}" Margin="0,4,0,0" HorizontalAlignment="Center" Text="{Binding Label, Mode=OneWay}"/>
+                        </StackPanel>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </Grid>
+    </DockPanel>
+</Window>

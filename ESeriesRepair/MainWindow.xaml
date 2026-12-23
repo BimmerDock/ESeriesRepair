@@ -1,0 +1,42 @@
+<Window x:Class="ESeriesRepair.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:l="clr-namespace:ESeriesRepair.Localization"
+        xmlns:v="clr-namespace:ESeriesRepair.Views"
+        Title="{l:T App.Name}" Icon="Assets/app.ico" MinWidth="1140" MinHeight="600" Width="1500" Height="920">
+    <Window.InputBindings>
+        <KeyBinding Key="Escape" Command="{Binding EscapeCommand}"/>
+        <KeyBinding Key="Left" Modifiers="Alt" Command="{Binding BackCommand}"/>
+    </Window.InputBindings>
+    <Grid>
+        <!-- No library yet -->
+        <StackPanel MaxWidth="520" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="24"
+                    Visibility="{Binding HasNoLibrary, Converter={StaticResource BoolToVisibility}}">
+            <TextBlock Style="{StaticResource PageTitleStyle}" Text="{l:T Library.None}"/>
+            <TextBlock Style="{StaticResource SecondaryTextStyle}" Margin="0,8,0,16" Text="{l:T Library.None.Text}"/>
+            <v:LibraryView/>
+        </StackPanel>
+
+        <DockPanel Visibility="{Binding HasLibrary, Converter={StaticResource BoolToVisibility}}">
+            <!-- Darker than the page in both themes, so that the menu stands apart -->
+            <Border DockPanel.Dock="Left" Background="{StaticResource MenuBackgroundBrush}">
+                <DockPanel Width="76" Margin="0,8" LastChildFill="False">
+                    <RadioButton DockPanel.Dock="Top" Style="{StaticResource MenuButtonStyle}" GroupName="Menu" Tag="&#xE804;" Content="{l:T Nav.Cars}" IsChecked="{Binding IsCars}"/>
+                    <RadioButton DockPanel.Dock="Top" Style="{StaticResource MenuButtonStyle}" GroupName="Menu" Tag="&#xE90F;" Content="{l:T Nav.Repair}" IsChecked="{Binding IsRepair}"/>
+                    <RadioButton DockPanel.Dock="Bottom" Style="{StaticResource MenuButtonStyle}" GroupName="Menu" Tag="&#xE946;" Content="{l:T Nav.About}" IsChecked="{Binding IsAbout}"/>
+                    <RadioButton DockPanel.Dock="Bottom" Style="{StaticResource MenuButtonStyle}" GroupName="Menu" Tag="&#xE713;" Content="{l:T Nav.Settings}" IsChecked="{Binding IsSettings}"/>
+                    <RadioButton DockPanel.Dock="Bottom" Style="{StaticResource MenuButtonStyle}" GroupName="Menu" Tag="&#xE897;" Content="{l:T Nav.Help}" IsChecked="{Binding IsHelp}"/>
+                </DockPanel>
+            </Border>
+            <Border Background="{DynamicResource LayerFillColorDefaultBrush}" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1,0,0,0">
+                <Grid>
+                    <v:CarsView DataContext="{Binding Cars}" Visibility="{Binding DataContext.IsCars, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVisibility}}"/>
+                    <v:WorkspaceView x:Name="Workspace" DataContext="{Binding Workspace}" Visibility="{Binding DataContext.IsRepair, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVisibility}}"/>
+                    <v:HelpView DataContext="{Binding Help}" Visibility="{Binding DataContext.IsHelp, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVisibility}}"/>
+                    <v:AboutView Visibility="{Binding IsAbout, Converter={StaticResource BoolToVisibility}}"/>
+                    <v:SettingsView Visibility="{Binding IsSettings, Converter={StaticResource BoolToVisibility}}"/>
+                </Grid>
+            </Border>
+        </DockPanel>
+    </Grid>
+</Window>

@@ -1,0 +1,23 @@
+# Build output (the published exe also goes here: bin\publish)
+[Bb]in/
+[Oo]bj/
+
+# Visual Studio / per-user files
+.vs/
+*.user
+*.suo
+*.rsuser
+
+# Test results
+TestResults/
+
+# BMW data and imported libraries – never published
+*.replib
+*.building
+*.sqlite
+*.sqlite_*
+*.db
+/data/
+
+# Other
+*.log

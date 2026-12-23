@@ -1,0 +1,27 @@
+<UserControl x:Class="ESeriesRepair.Views.AboutView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="clr-namespace:ESeriesRepair.Localization" Focusable="False">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="24,16,24,32" MaxWidth="720" HorizontalAlignment="Left">
+            <TextBlock Style="{StaticResource PageTitleStyle}" Text="{l:T Nav.About}"/>
+            <DockPanel Margin="0,20,0,20">
+                <Image Source="/ESeriesRepair;component/Assets/icon_256.png" Width="88" Height="88" VerticalAlignment="Top" RenderOptions.BitmapScalingMode="HighQuality"/>
+                <StackPanel Margin="22,0,0,0">
+                    <TextBlock FontSize="24" FontWeight="SemiBold" Text="{l:T App.Name}"/>
+                    <TextBlock Style="{StaticResource SecondaryTextStyle}" Text="{Binding VersionText, Mode=OneWay}"/>
+                    <TextBlock Margin="0,8,0,0" TextWrapping="Wrap" Text="{l:T About.Text}"/>
+                    <TextBlock Margin="0,8,0,12" Text="{l:T About.MadeBy}"/>
+                    <StackPanel Orientation="Horizontal">
+                        <Button Style="{DynamicResource AccentButtonStyle}" Content="bimmerdock.com" Command="{Binding WebsiteCommand}"/>
+                        <Button Margin="8,0,0,0" Content="{l:T About.Logs}" Command="{Binding LogsCommand}"/>
+                    </StackPanel>
+                </StackPanel>
+            </DockPanel>
+            <TextBlock FontWeight="SemiBold" TextWrapping="Wrap" Text="{l:T About.License}"/>
+            <TextBlock Style="{StaticResource SecondaryTextStyle}" Margin="0,10,0,0" Text="{l:T About.Data}"/>
+            <TextBlock Style="{StaticResource SecondaryTextStyle}" Margin="0,10,0,0" Text="{l:T About.Trademarks}"/>
+            <TextBlock Style="{StaticResource SecondaryTextStyle}" Margin="0,10,0,0" Text="{l:T About.Risk}"/>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

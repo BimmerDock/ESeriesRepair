@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- No Windows or UI dependency: the other BimmerDock apps can use it later -->
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>ESeriesRepair.Core</RootNamespace>
+    <Authors>BimmerDock</Authors>
+    <Company>BimmerDock</Company>
+    <Copyright>Copyright © 2026 BimmerDock. MIT License.</Copyright>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Reads the ISTA of the user; brings SQLite along -->
+    <PackageReference Include="BimmerDock.Ista" Version="0.5.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="ESeriesRepair.Tests" />
+  </ItemGroup>
+
+</Project>

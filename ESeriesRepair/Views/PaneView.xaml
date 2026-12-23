@@ -1,0 +1,54 @@
+<UserControl x:Class="ESeriesRepair.Views.PaneView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:ESeriesRepair.Controls"
+             xmlns:l="clr-namespace:ESeriesRepair.Localization" Focusable="False">
+    <DockPanel>
+        <!-- The torques, data and tools of the job, within reach at every step -->
+        <Border DockPanel.Dock="Top" Padding="16,6" BorderThickness="0,1,0,1" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}"
+                Visibility="{Binding HasLinks, Converter={StaticResource BoolToVisibility}}">
+            <ScrollViewer MaxHeight="120" VerticalScrollBarVisibility="Auto" Focusable="False">
+                <ItemsControl Focusable="False" ItemsSource="{Binding Links}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <DockPanel Margin="0,2">
+                                <TextBlock Width="110" FontSize="12" Margin="0,3,8,0" Text="{Binding Title}" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                                <ItemsControl Focusable="False" ItemsSource="{Binding Links}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <WrapPanel/>
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Button Style="{StaticResource ChipStyle}" ToolTip="{Binding ToolTip}" AutomationProperties.Name="{Binding Text}"
+                                                    Command="{Binding DataContext.FollowCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                                                <TextBlock FontSize="12" MaxWidth="260" TextTrimming="CharacterEllipsis" Text="{Binding Text}"/>
+                                            </Button>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </DockPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+        </Border>
+        <DockPanel DockPanel.Dock="Top" Margin="16,4,16,4" Visibility="{Binding HasTargets, Converter={StaticResource BoolToVisibility}}">
+            <TextBlock FontSize="12" VerticalAlignment="Center" Margin="0,0,8,0" Text="{l:T Pane.Variant}" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+            <ComboBox ItemsSource="{Binding Targets}" SelectedItem="{Binding Target}" DisplayMemberPath="Name" HorizontalAlignment="Stretch" AutomationProperties.Name="{l:T Pane.Variant}"/>
+        </DockPanel>
+        <Border DockPanel.Dock="Top" Style="{StaticResource WarningBarStyle}" Margin="16,4" Visibility="{Binding HasNote, Converter={StaticResource BoolToVisibility}}">
+            <TextBlock TextWrapping="Wrap" Text="{Binding Note}"/>
+        </Border>
+        <Grid>
+            <FlowDocumentScrollViewer x:Name="Viewer" Document="{Binding Page}" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"/>
+            <Border Background="{DynamicResource SolidBackgroundFillColorBaseBrush}" Visibility="{Binding IsEnlarged, Converter={StaticResource BoolToVisibility}}">
+                <Grid>
+                    <c:PictureView Picture="{Binding Enlarged}"/>
+                    <Button HorizontalAlignment="Right" VerticalAlignment="Top" Margin="12" Command="{Binding CloseEnlargedCommand}" Content="{l:T Common.Close}"/>
+                </Grid>
+            </Border>
+        </Grid>
+    </DockPanel>
+</UserControl>

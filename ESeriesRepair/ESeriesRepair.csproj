@@ -1,0 +1,44 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+
+    <AssemblyTitle>ESeries Repair</AssemblyTitle>
+    <Product>ESeriesRepair</Product>
+    <Description>Shows the repair instructions, tightening torques, technical data and special tools of your own BMW ISTA.</Description>
+    <Authors>BimmerDock</Authors>
+    <Company>BimmerDock</Company>
+    <Copyright>Copyright © 2026 BimmerDock. MIT License.</Copyright>
+    <PackageProjectUrl>https://bimmerdock.com</PackageProjectUrl>
+    <Version>0.1.0</Version>
+
+    <!-- The WPF Fluent theme (ThemeMode) is still marked as experimental -->
+    <NoWarn>$(NoWarn);WPF0001</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- WPF leaves System.IO out of the implicit usings (Path clashes with System.Windows.Shapes.Path) -->
+    <Using Include="System.IO" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\app.ico" />
+    <Resource Include="Assets\icon_256.png" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="ESeriesRepair.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ESeriesRepair.Core\ESeriesRepair.Core.csproj" />
+  </ItemGroup>
+
+</Project>

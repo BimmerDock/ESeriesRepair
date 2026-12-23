@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="ESeriesRepair.Core/ESeriesRepair.Core.csproj" />
+  <Project Path="ESeriesRepair/ESeriesRepair.csproj" />
+  <Project Path="ESeriesRepair.Tests/ESeriesRepair.Tests.csproj" />
+</Solution>
