@@ -16,7 +16,9 @@
   🇭🇺 <a href="README.hu.md">Magyar leírás</a>
 </p>
 
-> **Not released yet.** The first version is being tried out.
+<p align="center">
+  <a href="https://github.com/BimmerDock/ESeriesRepair/releases/latest/download/ESeriesRepair.exe"><b>⬇️ Download ESeriesRepair.exe</b></a> · <a href="https://github.com/BimmerDock/ESeriesRepair/releases">all releases</a>
+</p>
 
 ---
 
