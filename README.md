@@ -39,7 +39,8 @@ The old BMW TIS no longer runs well on a modern PC, and ISTA is large and slow w
   information and jobs, in the newer edition of ISTA where there is one.
 - **One search box**: number of a job (34 11 220 or 3411220), old or new number of a tool, chassis number, or words.
 - **Search in Hungarian**: with the Hungarian interface, the search understands about 600 workshop words, also without accents.
-- **Tick off the steps** of a job or an inspection sheet; the app remembers how far you are.
+- **Tick off the steps** of a job or an inspection sheet; the app remembers how far you are. It can be turned off, and a print always has the empty
+  boxes of BMW.
 - **Bookmarks and notes of your own** on any page. They are not in the library, so a new import leaves them alone, and they can be taken to
   another PC.
 - **Values beside the job**: click a torque, a value or a tool in the text and it opens on the right, with the row that is meant

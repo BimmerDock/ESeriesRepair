@@ -39,7 +39,8 @@ public sealed record PageContext(
 
 /// <summary>What can be ticked off on the page.</summary>
 /// <param name="Keys">From <see cref="JobPoints"/>.</param>
-public sealed record PointMarks(IReadOnlyDictionary<object, string> Keys, Func<string, bool> IsDone, Action<string, bool> Tick);
+/// <param name="Tick">One point, or several that belong together.</param>
+public sealed record PointMarks(IReadOnlyDictionary<object, string> Keys, Func<string, bool> IsDone, Action<IReadOnlyList<string>, bool> Tick);
 
 /// <param name="Text">The words that were clicked: "34 11 2AZ" names a row of the page.</param>
 /// <param name="Choices">All that the link can lead to, with the target.</param>
@@ -58,6 +59,27 @@ public sealed class PageBuilder(PageContext context)
 
     /// <summary>The steps are counted as they are shown.</summary>
     int steps;
+
+    /// <summary>A box to tick, with those of the lines below it.</summary>
+    sealed record Tick(CheckBox Box, string Key, TextElement Whole, IReadOnlyList<Tick> Below)
+    {
+        public Tick? Above { get; set; }
+
+        public IEnumerable<Tick> All => Below.SelectMany(b => b.All).Prepend(this);
+
+        /// <summary>What is done goes grey.</summary>
+        public void Show(bool isDone)
+        {
+            Box.IsChecked = isDone;
+            if (isDone)
+                Whole.SetResourceReference(TextElement.ForegroundProperty, "TextFillColorTertiaryBrush");
+            else
+                Whole.ClearValue(TextElement.ForegroundProperty);
+        }
+    }
+
+    /// <summary>The boxes of the lines that are being built, side by side.</summary>
+    List<Tick> ticks = [];
 
     /// <summary>The first row that the reader was sent to.</summary>
     public TableRow? FirstWanted { get; private set; }
@@ -220,8 +242,8 @@ public sealed class PageBuilder(PageContext context)
         foreach (var item in source.Items)
         {
             var entry = new System.Windows.Documents.ListItem();
-            entry.Blocks.AddRange(Close(Blocks(item.Blocks), 3));
-            if (AddTick(item, entry.Blocks, entry))
+            var below = AddContent(item, entry.Blocks);
+            if (AddTick(item, entry.Blocks, entry, below))
                 list.MarkerStyle = TextMarkerStyle.None;
             list.ListItems.Add(entry);
         }
@@ -245,8 +267,8 @@ public sealed class PageBuilder(PageContext context)
             bool isBox = IsTicked(item) && !item.Label.Any(t => t.Value.Any(char.IsLetterOrDigit));
             var label = isBox ? new TableCell() : new TableCell(Line(item.Label, new Thickness(0, 0, 6, 3)));
             var text = new TableCell();
-            text.Blocks.AddRange(Close(Blocks(item.Blocks), 3));
-            AddTick(item, isBox ? label.Blocks : text.Blocks, row);
+            var below = AddContent(item, text.Blocks);
+            AddTick(item, isBox ? label.Blocks : text.Blocks, row, below);
             row.Cells.Add(label);
             row.Cells.Add(text);
             group.Rows.Add(row);
@@ -287,13 +309,24 @@ public sealed class PageBuilder(PageContext context)
         return table;
     }
 
+    /// <returns>The boxes in it.</returns>
+    List<Tick> AddContent(P.ListItem item, BlockCollection blocks)
+    {
+        var beside = ticks;
+        ticks = [];
+        blocks.AddRange(Close(Blocks(item.Blocks), 3));
+        var below = ticks;
+        ticks = beside;
+        return below;
+    }
+
     /// <summary>It can be ticked off.</summary>
     bool IsTicked(P.ListItem item) => context.Points?.Keys.ContainsKey(item) == true;
 
     /// <summary>"Step 3" above what is to do.</summary>
     void AddStepTick(Step step, BlockCollection blocks, TextElement whole)
     {
-        if (TickOf(step, whole) is not { } tick)
+        if (TickOf(step, whole, []) is not { } tick)
             return;
         tick.Content = Loc.T("Points.Step", ++steps);
         var line = new BlockUIContainer(tick) { Margin = new Thickness(0, 0, 0, 4) };
@@ -304,9 +337,9 @@ public sealed class PageBuilder(PageContext context)
     }
 
     /// <summary>In the line itself, before its first word.</summary>
-    bool AddTick(P.ListItem item, BlockCollection blocks, TextElement whole)
+    bool AddTick(P.ListItem item, BlockCollection blocks, TextElement whole, List<Tick> below)
     {
-        if (TickOf(item, whole) is not { } tick)
+        if (TickOf(item, whole, below) is not { } tick)
             return false;
         if (blocks.FirstBlock is not System.Windows.Documents.Paragraph paragraph)
         {
@@ -326,27 +359,29 @@ public sealed class PageBuilder(PageContext context)
         return true;
     }
 
+    /// <summary>A line that is done is done with all below it; one of them that is not takes the tick of the line back.</summary>
     /// <param name="whole">Goes grey when it is done.</param>
-    CheckBox? TickOf(object point, TextElement whole)
+    CheckBox? TickOf(object point, TextElement whole, List<Tick> below)
     {
         if (context.Points is not { } points || !points.Keys.TryGetValue(point, out string? key))
             return null;
-        var tick = new CheckBox { IsChecked = points.IsDone(key), MinWidth = 0, MinHeight = 0, Padding = new Thickness(8, 0, 0, 0), Cursor = Cursors.Hand };
-        Show();
-        tick.Click += (_, _) =>
+        var box = new CheckBox { MinWidth = 0, MinHeight = 0, Padding = new Thickness(8, 0, 0, 0), Cursor = Cursors.Hand };
+        var tick = new Tick(box, key, whole, below);
+        foreach (var part in below)
+            part.Above = tick;
+        ticks.Add(tick);
+        tick.Show(points.IsDone(key));
+        box.Click += (_, _) =>
         {
-            Show();
-            points.Tick(key, tick.IsChecked == true);
+            bool isDone = box.IsChecked == true;
+            var changed = tick.All.ToList();
+            for (var above = tick.Above; above != null && !isDone; above = above.Above)
+                changed.Add(above);
+            foreach (var one in changed)
+                one.Show(isDone);
+            points.Tick(changed.Select(c => c.Key).ToList(), isDone);
         };
-        return tick;
-
-        void Show()
-        {
-            if (tick.IsChecked == true)
-                whole.SetResourceReference(TextElement.ForegroundProperty, "TextFillColorTertiaryBrush");
-            else
-                whole.ClearValue(TextElement.ForegroundProperty);
-        }
+        return box;
     }
 
     /// <summary>

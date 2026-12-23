@@ -39,7 +39,8 @@ A régi BMW TIS mai gépen már nehezen fut, az ISTA pedig nagy és lassú, ha c
   tudnivalókhoz és munkákhoz vezet, ahol van, ott az ISTA újabb változatához.
 - **Egyetlen kereső**: munkaszám (34 11 220 vagy 3411220), a szerszám régi vagy új száma, alvázszám vagy szavak.
 - **Magyar keresés**: a kereső kb. 600 műhelyszót ért, ékezet nélkül is (féktárcsa, vízpumpa, olajfolyás), és angolul keresi meg a lapot.
-- **Kipipálható lépések** a munkáknál és az átvizsgálási lapokon; az app megjegyzi, hol tartasz.
+- **Kipipálható lépések** a munkáknál és az átvizsgálási lapokon; az app megjegyzi, hol tartasz. Kikapcsolható, és nyomtatva mindig az eredeti, üres
+  négyzetek látszanak.
 - **Saját könyvjelző és jegyzet** bármelyik laphoz. Nem a könyvtárban vannak, így az új beolvasás nem bántja őket, és másik gépre is átvihetők.
 - **Értékek a munka mellett**: kattints a szövegben egy nyomatékra, értékre vagy szerszámra, és jobb oldalt nyílik meg, a keresett
   sor kiemelésével. A munka nyitva marad.

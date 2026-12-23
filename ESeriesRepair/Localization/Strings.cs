@@ -150,6 +150,8 @@ static partial class Strings
         ("Own.Import.Done", "The notes were added to those here.", "A jegyzetek hozzáadva az ittenihez."),
         ("Own.Import.Other", "This file has no notes of ESeries Repair.", "Ebben a fájlban nem az ESeries Repair jegyzetei vannak."),
         ("Own.Copy.Failed", "It did not work: {0}", "Nem sikerült: {0}"),
+        ("Points.Show", "Tick off", "Pipálás"),
+        ("Points.Show.Hint", "Tick off the steps on the screen. When it is off, the page is as it is printed; your ticks are kept.", "Lépések kipipálása a képernyőn. Kikapcsolva a lap olyan, mint nyomtatva; a pipáid megmaradnak."),
         ("Points.Step", "Step {0}", "{0}. lépés"),
         ("Points.Done", "Done: {0} of {1}", "Kész: {0} / {1}"),
         ("Points.All", "All {0} are done", "Mind a {0} kész"),

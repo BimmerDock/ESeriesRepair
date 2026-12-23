@@ -71,6 +71,7 @@ public sealed class WorkspaceViewModel : ObservableObject
         this.notes.Failed += reason => Main.Tell(Loc.T("Own.Failed", reason));
         ShowSymptomCommand = new RelayCommand(p => { if (p is SymptomItem item) Show(item.Symptom); });
         // The torque of one job must not stand beside another one
+        Main.TickingChanged += Side.Refresh;
         Main.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName != nameof(PaneViewModel.Document))

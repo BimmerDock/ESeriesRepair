@@ -118,20 +118,44 @@ public sealed class PaneViewModel : ObservableObject
 
     int Done => Document is { } document && notes.Job(document.Key, Car) is { } job ? points.Values.Count(job.Done.Contains) : 0;
 
-    public bool IsStarted => Done > 0;
+    /// <summary><see cref="IsTicking"/> was turned here; it is one setting for all pages that are open.</summary>
+    public event Action? TickingChanged;
+
+    /// <summary>The page has steps or lines that could be ticked off.</summary>
+    public bool HasPoints => points.Count > 0;
+
+    /// <summary>Off: the page is as BMW made it, and as it is printed. The ticks are kept.</summary>
+    public bool IsTicking
+    {
+        get => AppSettings.Current.HasTicks;
+        set
+        {
+            if (value == IsTicking)
+                return;
+            AppSettings.Current.HasTicks = value;
+            AppSettings.Save();
+            ToldOwn();
+            Refresh();
+            TickingChanged?.Invoke();
+        }
+    }
+
+    public bool IsStarted => IsTicking && Done > 0;
 
     public string DoneText => Done == points.Count ? Loc.T("Points.All", points.Count) : Loc.T("Points.Done", Done, points.Count);
 
     void ToldOwn()
     {
-        foreach (string name in new[] { nameof(IsStarred), nameof(OwnText), nameof(HasOwnText), nameof(IsStarted), nameof(DoneText) })
+        foreach (string name in new[] { nameof(IsStarred), nameof(OwnText), nameof(HasOwnText), nameof(HasPoints), nameof(IsTicking), nameof(IsStarted), nameof(DoneText) })
             OnPropertyChanged(name);
     }
 
-    PointMarks MarksOf(Document document, string car)
+    PointMarks? MarksOf(Document document, string car)
     {
+        if (!IsTicking)
+            return null;
         var done = notes.Job(document.Key, car)?.Done ?? [];
-        return new PointMarks(points, done.Contains, (point, isDone) => notes.Tick(document.Key, car, point, isDone, points.Count));
+        return new PointMarks(points, done.Contains, (ticked, isDone) => notes.Tick(document.Key, car, ticked, isDone, points.Count));
     }
 
     // ---- The page ------------------------------------------------------------------------------------------------

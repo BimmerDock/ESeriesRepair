@@ -45,6 +45,9 @@ public sealed class AppSettings
 
     public ThemeChoice Theme { get; set; } = ThemeChoice.System;
 
+    /// <summary>Steps can be ticked off on the screen. Without it the pages look as they are printed.</summary>
+    public bool HasTicks { get; set; } = true;
+
     /// <summary>The library file; null: the default place.</summary>
     public string? LibraryPath { get; set; }
 

@@ -89,12 +89,12 @@ public sealed class OwnNotes(string? path = null)
             contents.Notes[key] = note;
     });
 
-    /// <summary>Ticks a step off, or takes the tick back.</summary>
-    public void Tick(string key, string car, string point, bool isDone, int total) => Change(() =>
+    /// <summary>Ticks steps off, or takes the ticks back.</summary>
+    public void Tick(string key, string car, IReadOnlyList<string> points, bool isDone, int total) => Change(() =>
     {
-        var done = (Job(key, car)?.Done ?? []).Where(d => d != point).ToList();
+        var done = (Job(key, car)?.Done ?? []).Except(points).ToList();
         if (isDone)
-            done.Add(point);
+            done.AddRange(points);
         Put(new StartedJob(key, car, done, total, DateTime.UtcNow));
     });
 

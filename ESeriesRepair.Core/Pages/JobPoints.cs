@@ -5,7 +5,7 @@ using ESeriesRepair.Core.Library;
 namespace ESeriesRepair.Core.Pages;
 
 /// <summary>
-/// What can be ticked off on a page: the steps of a job, or the lines of an inspection sheet. Each has a key made of its own
+/// What can be ticked off on a page: the steps of a job, or the lines of an inspection sheet with those below them. Each has a key made of its own
 /// words, so that it is found again on the page of another car, and after the library was read in anew.
 /// </summary>
 public static class JobPoints
@@ -62,7 +62,13 @@ public static class JobPoints
             else if (block is ListBlock list)
             {
                 foreach (var item in list.Items)
-                    yield return (item, own + Text(item.Label) + TextOf(item.Blocks));
+                {
+                    string text = own + Text(item.Label) + TextOf(item.Blocks);
+                    yield return (item, text);
+                    // "Check the acid level" below "Battery"
+                    foreach (var line in Lines(item.Blocks, text))
+                        yield return line;
+                }
             }
         }
     }

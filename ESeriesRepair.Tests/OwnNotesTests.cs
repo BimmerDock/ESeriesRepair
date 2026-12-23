@@ -5,10 +5,12 @@ using ESeriesRepair.Controls;
 using ESeriesRepair.Core.Library;
 using ESeriesRepair.Core.Pages;
 using ESeriesRepair.Services;
+using ESeriesRepair.ViewModels;
 using Block = ESeriesRepair.Core.Pages.Block;
 using Page = ESeriesRepair.Core.Pages.Page;
 using ListItem = ESeriesRepair.Core.Pages.ListItem;
 using Table = System.Windows.Documents.Table;
+using Section = System.Windows.Documents.Section;
 using Paragraph = ESeriesRepair.Core.Pages.Paragraph;
 
 namespace ESeriesRepair.Tests;
@@ -36,9 +38,9 @@ public sealed class OwnNotesTests : IDisposable
         notes.Write("A", "hosszú 16-os dugókulcs");
         notes.Star("B", true);
         notes.Star("B", false);
-        notes.Tick("A", "E46", "one", true, 4);
-        notes.Tick("A", "E46", "two", true, 4);
-        notes.Tick("A", "E46", "one", false, 4);
+        notes.Tick("A", "E46", ["one"], true, 4);
+        notes.Tick("A", "E46", ["two"], true, 4);
+        notes.Tick("A", "E46", ["one"], false, 4);
 
         var again = Open();
         Assert.Equal(new OwnNote { IsStarred = true, Text = "hosszú 16-os dugókulcs" }, Assert.Single(again.Notes).Value);
@@ -91,15 +93,15 @@ public sealed class OwnNotesTests : IDisposable
         var laptop = Open(other);
         laptop.Write("A", "from the laptop");
         laptop.Write("B", "the same, and more");
-        laptop.Tick("J", "E46", "one", true, 2);
-        laptop.Tick("OLD", "E46", "one", true, 2);
+        laptop.Tick("J", "E46", ["one"], true, 2);
+        laptop.Tick("OLD", "E46", ["one"], true, 2);
         laptop.Export(file);
 
         var home = Open();
         home.Write("A", "from here");
         home.Star("A", true);
         home.Write("B", "the same");
-        home.Tick("OLD", "E46", "two", true, 2);
+        home.Tick("OLD", "E46", ["two"], true, 2);
         home.Import(file);
         home.Import(file);
         Assert.Equal(new OwnNote { IsStarred = true, Text = "from here\n\nfrom the laptop" }, home["A"]);
@@ -151,6 +153,52 @@ public sealed class OwnNotesTests : IDisposable
         return true;
     });
 
+    [Fact]
+    public void Lines_below_a_line_are_ticked_too() => AppTests.OnWindowThread(() =>
+    {
+        ListItem Item(params Block[] blocks) => new([], blocks);
+        var page = new Page([new ListBlock(ListMarker.Bullet, [Item(Line("battery"), new ListBlock(ListMarker.Dash, [Item(Line("acid")), Item(Line("charge"))])), Item(Line("horn"))])]);
+        var keys = JobPoints.Of(page, DocumentKind.Inspection);
+        Assert.Equal(4, keys.Values.Distinct().Count());
+        var notes = new OwnNotes();
+        var marks = new PointMarks(keys, _ => false, (points, isDone) => notes.Tick("J", "E46", points, isDone, 4));
+        var context = new PageContext(_ => [], _ => [], _ => { }, _ => { }, _ => { }, () => { });
+        // In the order of the page: battery, acid, charge, horn
+        var boxes = Boxes(new PageBuilder(context with { Points = marks }).Build(page).Blocks).ToList();
+        void Click(int box, bool isDone)
+        {
+            boxes[box].IsChecked = isDone;
+            boxes[box].RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        }
+
+        Click(0, true);
+        Assert.Equal([true, true, true, false], boxes.Select(b => b.IsChecked));
+        Assert.Equal(3, notes.Job("J", "E46")!.Done.Count);
+        // One that is not done: then neither is the whole
+        Click(2, false);
+        Assert.Equal([false, true, false, false], boxes.Select(b => b.IsChecked));
+        Assert.Single(notes.Job("J", "E46")!.Done);
+        // The line itself can be more than what is below it, so the reader ticks it
+        Click(2, true);
+        Assert.Equal([false, true, true, false], boxes.Select(b => b.IsChecked));
+        return true;
+    });
+
+    [Fact]
+    public void A_print_has_the_empty_boxes_of_the_sheet() => AppTests.OnWindowThread(() =>
+    {
+        var page = new Page([new ListBlock(ListMarker.Label, [new ListItem([new Text("\u25A1")], [Line("look"), new ListBlock(ListMarker.Dash, [new ListItem([], [Line("closer")])])])])]);
+        var none = Array.Empty<int>();
+        var loaded = new LoadedPage(page, none.ToLookup(_ => "", _ => (Document)null!), none.ToLookup(_ => "", _ => (System.Windows.Media.ImageSource)null!), new Dictionary<(BimmerDock.Ista.NeedKind, string), string>());
+        var sheet = new Document(1, "TIS-1", DocumentKind.Inspection, "", "Sheet", "", 0);
+        var printed = Printer.Build(new PrintedJob(sheet, "E46", loaded, [], [], [], []));
+        Assert.Empty(Boxes(printed.Blocks));
+        Assert.Contains("\u25A1", new TextRange(printed.ContentStart, printed.ContentEnd).Text);
+        var table = printed.Blocks.OfType<Table>().Single();
+        Assert.Equal(TextMarkerStyle.Circle, table.RowGroups[0].Rows[0].Cells[1].Blocks.OfType<List>().Single().MarkerStyle);
+        return true;
+    });
+
     [Theory]
     [InlineData(DocumentKind.Repair)]
     [InlineData(DocumentKind.Inspection)]
@@ -164,7 +212,7 @@ public sealed class OwnNotesTests : IDisposable
         Assert.Empty(Boxes(new PageBuilder(context).Build(page).Blocks));
 
         string second = keys.Values.ElementAt(1);
-        var boxes = Boxes(new PageBuilder(context with { Points = new PointMarks(keys, k => k == second, (k, done) => ticked.Add((k, done))) }).Build(page).Blocks).ToList();
+        var boxes = Boxes(new PageBuilder(context with { Points = new PointMarks(keys, k => k == second, (k, done) => ticked.Add((Assert.Single(k), done))) }).Build(page).Blocks).ToList();
         Assert.Equal([false, true], boxes.Select(b => b.IsChecked));
         boxes[0].IsChecked = true;
         boxes[0].RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));

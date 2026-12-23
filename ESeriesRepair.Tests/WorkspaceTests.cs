@@ -152,9 +152,9 @@ public sealed class WorkspaceTests : IDisposable
         workspace.Main.WriteCommand.Execute(null);
         Assert.True(workspace.Main.HasOwnText);
         workspace.Main.OwnText = "long socket";
-        notes.Tick("REP-JOB-A", "E87", "one", true, 3);
+        notes.Tick("REP-JOB-A", "E87", ["one"], true, 3);
         // On another car, and a document that is not in this library
-        notes.Tick("REP-JOB-A", "E90", "one", true, 3);
+        notes.Tick("REP-JOB-A", "E90", ["one"], true, 3);
         notes.Star("GONE", true);
         Until(() => workspace.Tree.Count == 3);
         Assert.All(workspace.Tree, n => Assert.Equal("REP-JOB-A", Assert.Single(n.Children).Document!.Key));
