@@ -5,7 +5,7 @@
 <h1 align="center">ESeries Repair</h1>
 
 <p align="center">
-  <b>The repair instructions, tightening torques, technical data and special tools of the BMW E-series, from your own ISTA, in a modern Windows 11 app.</b>
+  <b>The repair instructions, tightening torques, technical data and special tools of the BMW E-series, in a modern Windows 11 app.</b>
 </p>
 
 <p align="center">

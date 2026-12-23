@@ -5,7 +5,7 @@
 <h1 align="center">ESeries Repair</h1>
 
 <p align="center">
-  <b>A BMW E-szériák javítási utasításai, nyomatékai, műszaki adatai és célszerszámai a saját ISTA-dból, modern Windows 11-es appban.</b>
+  <b>A BMW E-szériák javítási utasításai, nyomatékai, műszaki adatai és célszerszámai, modern Windows 11-es appban.</b>
 </p>
 
 <p align="center">
