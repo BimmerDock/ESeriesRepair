@@ -28,9 +28,16 @@ sealed record TisDocument(int Id, TisKind Kind, string Number, string Title, str
 /// <param name="Gearbox">AUT or MECH.</param>
 sealed record TisCar(string Chassis, string Engine, string Model, int From, int To, string Body = "", string Gearbox = "");
 
+/// <param name="Id">Negative at the top of the tree.</param>
+/// <param name="Parent">0: none.</param>
+sealed record TisSymptom(int Id, int Parent, int Order, string Name);
+
 /// <summary>The disc of the old TIS, or a copy of it in a folder. It is only read.</summary>
 public sealed partial class TisDisc
 {
+    /// <summary>The number of the tree of symptoms; the others are lists of drawings and groups.</summary>
+    const int SymptomTree = 1;
+
     readonly string folder;
 
     TisDisc(string folder, string version, string date)
@@ -94,6 +101,16 @@ public sealed partial class TisDisc
         foreach (var row in dump.Rows("THOTSPOT", "INFOOBJ_ID_V", "HOTSPOT_NR", "INFOOBJ_ID_N"))
             links.Add((row.Number(0), row.Number(1), row.Number(2)));
 
+        var symptoms = new List<TisSymptom>();
+        foreach (var row in dump.Rows("TZUWEGKNOTEN", "ZUWEG_ID", "KNOTEN_ID", "VATER_ID", "KNOTEN_SORT", "KNOTEN_BEZ"))
+        {
+            if (row.Number(0) == SymptomTree)
+                symptoms.Add(new TisSymptom(row.Signed(1), row.Signed(2), row.Number(3), Spaces().Replace(row.Text(4), " ").Trim(' ', '.')));
+        }
+        var ofSymptoms = new List<(int Symptom, int Document)>();
+        foreach (var row in dump.Rows("TSYREFALL", "KNOTEN_ID", "INFOOBJ_ID"))
+            ofSymptoms.Add((row.Signed(0), row.Number(1)));
+
         var names = new Dictionary<int, string> { [0] = "" };
         foreach (var row in dump.Rows("TBENENNUNG", "KEY", "BENENNUNG"))
             names[row.Number(0)] = row.Text(1);
@@ -113,7 +130,7 @@ public sealed partial class TisDisc
                 cars[row.Number(0)] = list = [];
             list.Add(car);
         }
-        return new TisIndex(documents, links.ToLookup(l => l.From, l => (l.Number, l.To)), cars);
+        return new TisIndex(documents, links.ToLookup(l => l.From, l => (l.Number, l.To)), cars, symptoms, ofSymptoms.ToLookup(s => s.Symptom, s => s.Document));
     }
 
     internal string ReadDocument(TisDocument document) => Encoding.Latin1.GetString(Lzw.Unpack(File.ReadAllBytes(Path.Combine(folder, "DOCS", document.File + ".RTF"))));
@@ -132,4 +149,6 @@ public sealed partial class TisDisc
 
 /// <param name="Links">By the document they are in: the number of the link on the page, and where it leads to.</param>
 /// <param name="Cars">By document; one without cars is for all of them.</param>
-sealed record TisIndex(IReadOnlyList<TisDocument> Documents, ILookup<int, (int Number, int To)> Links, IReadOnlyDictionary<int, HashSet<TisCar>> Cars);
+/// <param name="OfSymptoms">The documents by symptom; one is also listed at everything above its symptom.</param>
+sealed record TisIndex(IReadOnlyList<TisDocument> Documents, ILookup<int, (int Number, int To)> Links, IReadOnlyDictionary<int, HashSet<TisCar>> Cars,
+    IReadOnlyList<TisSymptom> Symptoms, ILookup<int, int> OfSymptoms);

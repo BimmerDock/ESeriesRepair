@@ -62,6 +62,18 @@ static class LibraryFormat
         CREATE VIRTUAL TABLE document_search USING fts5 (number, title, body, content='', prefix='2 3', tokenize='unicode61');
         """;
 
+    /// <summary>
+    /// The tree of symptoms, only there when it was read from the old TIS. It came after version 1 of the format, but an
+    /// app that does not know it can still use the library, so the version stayed.
+    /// </summary>
+    public const string SymptomSchema = """
+        DROP TABLE IF EXISTS symptom_document;
+        DROP TABLE IF EXISTS symptom;
+        -- In the order they are shown in; parent 0: at the top
+        CREATE TABLE symptom (id INTEGER PRIMARY KEY, parent INTEGER NOT NULL, name TEXT NOT NULL);
+        CREATE TABLE symptom_document (symptom INTEGER NOT NULL, document INTEGER NOT NULL, PRIMARY KEY (symptom, document)) WITHOUT ROWID;
+        """;
+
     public static SqliteConnection Open(string path, SqliteOpenMode mode, bool pooled = true)
     {
         SQLitePCL.Batteries_V2.Init();

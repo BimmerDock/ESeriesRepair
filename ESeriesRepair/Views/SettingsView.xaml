@@ -24,6 +24,13 @@
             </Border>
             <TextBlock Style="{StaticResource SectionTitleStyle}" Text="{l:T Settings.Library}"/>
             <v:LibraryView/>
+            <TextBlock Style="{StaticResource SectionTitleStyle}" Text="{l:T Own.Settings}"/>
+            <TextBlock Style="{StaticResource SecondaryTextStyle}" Margin="0,0,0,8" Text="{l:T Own.Settings.Text}"/>
+            <WrapPanel>
+                <Button Margin="0,0,8,0" Content="{l:T Own.Export}" Command="{Binding ExportNotesCommand}"/>
+                <Button Content="{l:T Own.Import}" Command="{Binding ImportNotesCommand}"/>
+            </WrapPanel>
+            <TextBlock Style="{StaticResource SecondaryTextStyle}" Margin="0,8,0,0" Text="{Binding NotesMessage}"/>
         </StackPanel>
     </ScrollViewer>
 </UserControl>

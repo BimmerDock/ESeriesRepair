@@ -125,7 +125,7 @@ public sealed partial class MainViewModel
         }
         if (source != library)
             return;
-        var rows = contents.Select(SourceRow.Of).ToList();
+        var rows = contents.Select(c => SourceRow.Of(c, AddTisCommand)).ToList();
         if (contents.Count > 0)
         {
             if (contents.All(c => c.Source != DocumentSource.Tis))
@@ -174,6 +174,12 @@ public sealed partial class MainViewModel
 
     async Task AddTisAsync()
     {
+        // Only the symptoms are missing: the folder is known already, if the drive is there today
+        if (library is { HasTis: true } && AppSettings.Current.TisFolder is { } known && await Task.Run(() => TisDisc.Find(known, 0)) != null)
+        {
+            await AddTisAsync(known);
+            return;
+        }
         var dialog = new OpenFolderDialog();
         if (dialog.ShowDialog() == true)
             await AddTisAsync(dialog.FolderName);

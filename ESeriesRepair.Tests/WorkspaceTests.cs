@@ -101,6 +101,74 @@ public sealed class WorkspaceTests : IDisposable
         Assert.Equal(DocumentKind.Repair, workspace.Kind!.Kind);
     });
 
+    [Fact]
+    public void Symptoms_are_shown_for_the_chosen_car() => With((workspace, _) =>
+    {
+        Assert.False(workspace.HasSymptoms);
+        LibraryBuilder.AddTis(ista.Library, Core.Tis.TisDisc.Find(new MadeUpTis(ista.Folder).Folder)!, null, default);
+        workspace.Reset(RepairLibrary.Open(ista.Library));
+        Assert.True(workspace.HasSymptoms && workspace.IsByGroup);
+        workspace.Choose(new CarChoice("E87", "N43"));
+        workspace.IsBySymptom = true;
+        Until(() => workspace.Tree.Any(n => n.Title.StartsWith("Noticed", StringComparison.Ordinal)));
+        // The gadget is only in the car with the other engine
+        Assert.Equal(["Noticed (2)", "Parts (1)"], workspace.Tree.Select(n => n.Title));
+        Assert.Equal(["Too wet (1)", "Squeaks (1)"], workspace.Tree[0].Children.Select(n => n.Title));
+        Assert.True(workspace.Tree[0].IsExpanded);
+        Assert.Equal(["TIS-3", "REP-JOB-A", "TIS-9"], Leaves(workspace.Tree).Select(d => d.Key));
+        workspace.IsByGroup = true;
+        Until(() => workspace.Tree.Any(n => n.Code == "34"));
+    });
+
+    [Fact]
+    public void The_search_leads_to_the_symptoms() => With((workspace, _) =>
+    {
+        LibraryBuilder.AddTis(ista.Library, Core.Tis.TisDisc.Find(new MadeUpTis(ista.Folder).Folder)!, null, default);
+        workspace.Reset(RepairLibrary.Open(ista.Library));
+        workspace.Choose(new CarChoice("E87", "N43"));
+        workspace.Search = "squeak";
+        Until(() => workspace.HasSymptomHits);
+        var hit = Assert.Single(workspace.SymptomHits);
+        Assert.Equal(("Squeaks (1)", "Noticed"), (hit.Title, hit.Detail));
+        workspace.ShowSymptomCommand.Execute(hit);
+        Assert.True(workspace is { IsBySymptom: true, IsBrowsing: true, HasSymptomHits: false });
+        Until(() => workspace.Tree.Any(n => n.Title.StartsWith("Noticed", StringComparison.Ordinal)));
+        Assert.True(workspace.Tree[0].IsExpanded && workspace.Tree[0].Children[1].IsExpanded && !workspace.Tree[0].Children[0].IsExpanded);
+    });
+
+    [Fact]
+    public void What_the_reader_added_is_listed_for_the_car() => With((_, library) =>
+    {
+        var notes = new OwnNotes();
+        var workspace = new WorkspaceViewModel(notes);
+        workspace.Reset(library);
+        workspace.Choose(new CarChoice("E87", "N43"));
+        workspace.IsOwn = true;
+        Until(() => workspace.CountText == Localization.Loc.T("Own.None"));
+
+        workspace.Open(library.Find("REP-JOB-A")!);
+        Until(() => workspace.Main.Page != null);
+        workspace.Main.IsStarred = true;
+        workspace.Main.WriteCommand.Execute(null);
+        Assert.True(workspace.Main.HasOwnText);
+        workspace.Main.OwnText = "long socket";
+        notes.Tick("REP-JOB-A", "E87", "one", true, 3);
+        // On another car, and a document that is not in this library
+        notes.Tick("REP-JOB-A", "E90", "one", true, 3);
+        notes.Star("GONE", true);
+        Until(() => workspace.Tree.Count == 3);
+        Assert.All(workspace.Tree, n => Assert.Equal("REP-JOB-A", Assert.Single(n.Children).Document!.Key));
+        Assert.Equal("1/3", workspace.Tree[0].Children[0].Code);
+        Assert.True(workspace.Tree[0].IsExpanded);
+
+        workspace.Main.OwnText = "";
+        Assert.True(workspace.Main.HasOwnText);
+        workspace.Main.IsStarred = false;
+        workspace.Main.RestartCommand.Execute(null);
+        Until(() => workspace.Tree.Count == 0);
+        Assert.Single(notes.Jobs);
+    });
+
     static IEnumerable<Document> Leaves(IEnumerable<TreeNode> nodes) => nodes.SelectMany(n => n.Document is { } document ? [document] : Leaves(n.Children));
 
     [Fact]

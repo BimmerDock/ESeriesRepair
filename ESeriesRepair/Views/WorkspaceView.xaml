@@ -4,6 +4,34 @@
              xmlns:l="clr-namespace:ESeriesRepair.Localization"
              xmlns:vm="clr-namespace:ESeriesRepair.ViewModels"
              xmlns:v="clr-namespace:ESeriesRepair.Views" Focusable="False">
+    <UserControl.Resources>
+        <!-- The bookmark and the note of a page -->
+        <DataTemplate x:Key="OwnButtons" DataType="{x:Type vm:PaneViewModel}">
+            <StackPanel Orientation="Horizontal">
+                <ToggleButton IsChecked="{Binding IsStarred}" ToolTip="{l:T Own.Star}" AutomationProperties.Name="{l:T Own.Star}" Cursor="Hand">
+                    <ToggleButton.Template>
+                        <ControlTemplate TargetType="ToggleButton">
+                            <Border x:Name="Bd" Background="Transparent" CornerRadius="4" Padding="8">
+                                <TextBlock x:Name="Glyph" Style="{StaticResource GlyphStyle}" Text="&#xE734;"/>
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}"/>
+                                </Trigger>
+                                <Trigger Property="IsChecked" Value="True">
+                                    <Setter TargetName="Glyph" Property="Text" Value="&#xE735;"/>
+                                    <Setter TargetName="Glyph" Property="Foreground" Value="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </ToggleButton.Template>
+                </ToggleButton>
+                <Button Style="{StaticResource SubtleButtonStyle}" Command="{Binding WriteCommand}" ToolTip="{l:T Own.Write}" AutomationProperties.Name="{l:T Own.Write}">
+                    <TextBlock Style="{StaticResource GlyphStyle}" Text="&#xE70B;"/>
+                </Button>
+            </StackPanel>
+        </DataTemplate>
+    </UserControl.Resources>
     <Grid>
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="340" MinWidth="260"/>
@@ -65,8 +93,19 @@
 
             <Grid>
                 <DockPanel Visibility="{Binding IsBrowsing, Converter={StaticResource BoolToVisibility}}">
+                    <Border DockPanel.Dock="Top" Style="{StaticResource SegmentsStyle}" Margin="0,12,0,0" HorizontalAlignment="Left">
+                        <StackPanel Orientation="Horizontal">
+                            <RadioButton Style="{StaticResource SegmentButtonStyle}" GroupName="Browse" Content="{l:T List.ByGroup}" IsChecked="{Binding IsByGroup}"/>
+                            <RadioButton Style="{StaticResource SegmentButtonStyle}" GroupName="Browse" Content="{l:T List.BySymptom}" IsChecked="{Binding IsBySymptom}" Visibility="{Binding HasSymptoms, Converter={StaticResource BoolToVisibility}}"/>
+                            <RadioButton Style="{StaticResource SegmentButtonStyle}" GroupName="Browse" Content="{l:T List.Own}" IsChecked="{Binding IsOwn}"/>
+                        </StackPanel>
+                    </Border>
                     <ComboBox DockPanel.Dock="Top" Margin="0,12,0,0" HorizontalAlignment="Stretch" ItemsSource="{Binding Kinds}" SelectedItem="{Binding Kind}" DisplayMemberPath="Title"
-                              AutomationProperties.Name="{l:T List.Kind}"/>
+                              AutomationProperties.Name="{l:T List.Kind}" Visibility="{Binding IsByGroup, Converter={StaticResource BoolToVisibility}}"/>
+                    <TextBlock DockPanel.Dock="Top" Style="{StaticResource SecondaryTextStyle}" FontSize="12" Margin="2,10,0,0" Text="{l:T Symptoms.Text}"
+                               Visibility="{Binding IsBySymptom, Converter={StaticResource BoolToVisibility}}"/>
+                    <TextBlock DockPanel.Dock="Top" Style="{StaticResource SecondaryTextStyle}" FontSize="12" Margin="2,10,0,0" Text="{l:T Own.Info}"
+                               Visibility="{Binding IsOwn, Converter={StaticResource BoolToVisibility}}"/>
                     <TextBlock DockPanel.Dock="Top" Style="{StaticResource SecondaryTextStyle}" FontSize="12" Margin="2,8,0,4" Text="{Binding CountText, Mode=OneWay}"/>
                     <TreeView x:Name="Tree" ItemsSource="{Binding Tree}" Background="Transparent" BorderThickness="0" SelectedItemChanged="OnTreeSelected" MouseLeftButtonUp="OnTreeClick"
                               VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel"
@@ -109,6 +148,24 @@
                 </DockPanel>
                 <DockPanel Visibility="{Binding IsSearching, Converter={StaticResource BoolToVisibility}}">
                     <TextBlock DockPanel.Dock="Top" Style="{StaticResource SecondaryTextStyle}" FontSize="12" Margin="2,12,0,4" Text="{Binding HitsText, Mode=OneWay}"/>
+                    <TextBlock DockPanel.Dock="Top" Style="{StaticResource SecondaryTextStyle}" FontSize="12" Margin="2,0,0,4" Text="{Binding Meaning, Mode=OneWay}"
+                               Visibility="{Binding HasMeaning, Converter={StaticResource BoolToVisibility}}"/>
+                    <StackPanel DockPanel.Dock="Top" Margin="0,4,4,8" Visibility="{Binding HasSymptomHits, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock Style="{StaticResource SecondaryTextStyle}" FontSize="12" Margin="2,0,0,4" Text="{l:T Search.Symptoms}"/>
+                        <ItemsControl Focusable="False" ItemsSource="{Binding SymptomHits}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Button Style="{StaticResource CardButtonStyle}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Margin="0,0,0,4" Padding="10,5" AutomationProperties.Name="{Binding Title}"
+                                            Command="{Binding DataContext.ShowSymptomCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis"/>
+                                            <TextBlock FontSize="12" Text="{Binding Detail}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                                        </StackPanel>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
                     <ListBox x:Name="HitList" ItemsSource="{Binding Hits}" SelectedItem="{Binding Hit}" ItemContainerStyle="{StaticResource ListRowStyle}" Background="Transparent" BorderThickness="0"
                              VirtualizingPanel.VirtualizationMode="Recycling" ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="{l:T Search.Hint}">
                         <ListBox.ItemTemplate>
@@ -143,6 +200,7 @@
                             </Button.ContextMenu>
                             <TextBlock Style="{StaticResource GlyphStyle}" Text="&#xE749;"/>
                         </Button>
+                        <ContentControl DockPanel.Dock="Right" Focusable="False" Content="{Binding Main}" ContentTemplate="{StaticResource OwnButtons}"/>
                         <CheckBox DockPanel.Dock="Right" Content="{l:T Car.ShowOthers}" IsChecked="{Binding Main.ShowOthers}"/>
                         <TextBlock Margin="8,0" VerticalAlignment="Center" FontSize="12" Text="{Binding Main.Info, Mode=OneWay}" TextTrimming="CharacterEllipsis"
                                    Foreground="{DynamicResource TextFillColorTertiaryBrush}"/>
@@ -167,6 +225,7 @@
                     <Button DockPanel.Dock="Right" Style="{StaticResource SubtleButtonStyle}" Command="{Binding MoveToMainCommand}" ToolTip="{l:T Pane.ToMain}" AutomationProperties.Name="{l:T Pane.ToMain}">
                         <TextBlock Style="{StaticResource GlyphStyle}" Text="&#xE740;"/>
                     </Button>
+                    <ContentControl DockPanel.Dock="Right" Focusable="False" Content="{Binding Side}" ContentTemplate="{StaticResource OwnButtons}"/>
                     <TextBlock Margin="8,0" VerticalAlignment="Center" FontSize="12" Text="{Binding Side.Info, Mode=OneWay}" TextTrimming="CharacterEllipsis"
                                Foreground="{DynamicResource TextFillColorTertiaryBrush}"/>
                 </DockPanel>

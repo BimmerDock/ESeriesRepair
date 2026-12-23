@@ -13,11 +13,24 @@ public partial class PaneView : UserControl
         DataContextChanged += (_, e) =>
         {
             if (e.OldValue is PaneViewModel old)
+            {
                 old.Shown -= OnShown;
+                old.Writing -= OnWriting;
+            }
             if (e.NewValue is PaneViewModel pane)
+            {
                 pane.Shown += OnShown;
+                pane.Writing += OnWriting;
+            }
         };
     }
+
+    /// <summary>The box is only there after the next layout.</summary>
+    void OnWriting() => Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
+    {
+        OwnBox.Focus();
+        OwnBox.CaretIndex = OwnBox.Text.Length;
+    });
 
     /// <summary>The row that the reader was sent to can be far down.</summary>
     void OnShown(TableRow? row)

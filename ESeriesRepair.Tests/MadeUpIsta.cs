@@ -90,8 +90,20 @@ public sealed class MadeUpIsta : IDisposable
 
     public void Dispose()
     {
-        Core.Library.RepairLibrary.ReleaseFiles();
-        Directory.Delete(Folder, recursive: true);
+        // A list that the app fills in the background may still be reading
+        for (int left = 50; ; left--)
+        {
+            Core.Library.RepairLibrary.ReleaseFiles();
+            try
+            {
+                Directory.Delete(Folder, recursive: true);
+                return;
+            }
+            catch (IOException) when (left > 0)
+            {
+                Thread.Sleep(100);
+            }
+        }
     }
 
     static byte[] Is(long property, long value) => [0x11, .. Number(property), .. Number(value)];

@@ -63,7 +63,7 @@ public static class LibraryBuilder
             new(one.Documents + other.Documents, one.Pictures + other.Pictures, [.. one.Problems, .. other.Problems], TimeSpan.Zero);
     });
 
-    /// <summary>Adds what the old TIS has and the library lacks. Needs room for a second library while it works.</summary>
+    /// <summary>Adds what the old TIS has and the library lacks; when that is there already, only the symptoms. Needs room for a second library while it works.</summary>
     public static BuildResult AddTis(string target, TisDisc tis, IProgress<BuildProgress>? progress, CancellationToken cancel) =>
         Make(target, isNew: false, connection => new TisWriter(connection, tis, progress, cancel).Run());
 

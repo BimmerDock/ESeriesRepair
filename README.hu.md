@@ -35,7 +35,12 @@ A régi BMW TIS mai gépen már nehezen fut, az ISTA pedig nagy és lassú, ha c
   kormányoldal is beáll. Az alvázszámot az app nem menti.
 - **Csak ami az autódhoz való**: ami biztosan másikhoz tartozik, kimarad, és ezt a lap ki is írja. Egy kattintással visszahozható.
 - **Főcsoport → alcsoport → munka**, mint a javítási kézikönyvben.
+- **Tünet szerint**, a régi TIS-szel: zaj, rezgés, szivárgás, rossz indulás, vagy egy alkatrész, ami nem működik. A fa a hozzá illő
+  tudnivalókhoz és munkákhoz vezet, ahol van, ott az ISTA újabb változatához.
 - **Egyetlen kereső**: munkaszám (34 11 220 vagy 3411220), a szerszám régi vagy új száma, alvázszám vagy szavak.
+- **Magyar keresés**: a kereső kb. 600 műhelyszót ért, ékezet nélkül is (féktárcsa, vízpumpa, olajfolyás), és angolul keresi meg a lapot.
+- **Kipipálható lépések** a munkáknál és az átvizsgálási lapokon; az app megjegyzi, hol tartasz.
+- **Saját könyvjelző és jegyzet** bármelyik laphoz. Nem a könyvtárban vannak, így az új beolvasás nem bántja őket, és másik gépre is átvihetők.
 - **Értékek a munka mellett**: kattints a szövegben egy nyomatékra, értékre vagy szerszámra, és jobb oldalt nyílik meg, a keresett
   sor kiemelésével. A munka nyitva marad.
 - **Nem választ helyetted**: ha a BMW nem írja le egyértelműen, melyik érték való az autódhoz, az app mindet megmutatja, ami szóba
@@ -79,7 +84,7 @@ exportálása* (például pendrive-ra), a másik gépen pedig *Könyvtár import
 | Esc | kép, jobb oldali panel, keresés bezárása |
 | F1 | súgó |
 
-Az app nem megy fel a netre. A beállítások, a naplók és a lejátszott filmek helye: `%LOCALAPPDATA%\ESeriesRepair`.
+Az app nem megy fel a netre. A beállítások, a saját jegyzetek, a naplók és a lejátszott filmek helye: `%LOCALAPPDATA%\ESeriesRepair`.
 
 ## A többi BimmerDock app
 

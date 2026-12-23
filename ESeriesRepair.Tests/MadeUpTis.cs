@@ -42,6 +42,10 @@ public sealed class MadeUpTis
         File.WriteAllBytes(Path.Combine(Folder, "DATA", "TIS.DMP"), Pack([.. "made up"u8,
             .. Table("TINFO_FILE", ["INFOOBJ_ID", "INFO_FILENAME"], files), .. Table("TINFO_OBJEKT", ["INFOOBJ_ID", "DOKART_ID", "INFOOBJ_KZ", "TITEL"], documents),
             .. Table("THOTSPOT", ["INFOOBJ_ID_V", "HOTSPOT_NR", "INFOOBJ_ID_N"], [[2, 1, 1], [2, 2, 3]]),
+            // Two tops with negative numbers, a symptom below each, one for a car that is not ours, and a list of drawings
+            .. Table("TZUWEGKNOTEN", ["ZUWEG_ID", "KNOTEN_ID", "VATER_ID", "KNOTEN_SORT", "KNOTEN_BEZ"], [[1, -1, 0, 100, "parts"], [1, -2, 0, 200, "noticed"], [1, 7, -2, 20, "squeaks . . ."], [1, 8, -2, 10, "too wet"],
+                [1, 9, -2, 30, "too small"], [1, 104, -1, 10, "gadget"], [2, 7, 0, 10, "Drawing"]]),
+            .. Table("TSYREFALL", ["KNOTEN_ID", "INFOOBJ_ID"], [[-2, 1], [-2, 2], [-2, 3], [-2, 6], [7, 1], [7, 2], [8, 3], [9, 6], [-1, 2], [-1, 9], [104, 2]]),
             .. Table("TBENENNUNG", ["KEY", "BENENNUNG"], [[11, "E87"], [12, "R56"], [21, "N52TU"], [22, "N43"], [31, "130i"], [32, "118i"], [41, "TOUR"], [42, "AUT"]]),
             .. Table("TFZGREFBR", ["INFOOBJ_ID", "BAUREIHE_ID", "MODELL_ID", "MOTOR_ID", "PRODDAT_AB", "PRODDAT_BIS", "KAROSSERIE_ID", "GETRIEBE_ID"], cars)]));
     }
@@ -85,6 +89,9 @@ public sealed class MadeUpTis
     {
         if (value == 0)
             return [0x80];
+        // Only small ones are needed
+        if (value < 0)
+            return [0x3E, (byte)(101 + value), 102];
         var pairs = new List<byte>();
         for (; value > 0; value /= 100)
             pairs.Insert(0, (byte)(value % 100 + 1));

@@ -1,6 +1,7 @@
 using BimmerDock.Ista;
 using ESeriesRepair.Controls;
 using ESeriesRepair.Core.Library;
+using ESeriesRepair.Core.Search;
 using ESeriesRepair.Localization;
 using ESeriesRepair.Mvvm;
 using ESeriesRepair.Services;
@@ -13,11 +14,25 @@ public sealed record HitItem(Document Document, string Title, string Detail)
     public override string ToString() => $"{Title}, {Detail}";
 }
 
+/// <summary>A symptom that the search found, with where it is in the tree.</summary>
+public sealed record SymptomItem(Symptom Symptom, string Title, string Detail);
+
+/// <summary>Where the tree on the left starts from.</summary>
+enum Browse
+{
+    Groups,
+    /// <summary>What is noticed at the car; from the old TIS only.</summary>
+    Symptoms,
+    /// <summary>What the reader marked, wrote to or began.</summary>
+    Own,
+}
+
 /// <summary>The car, the tree of its documents, the search, the job in the middle and what it refers to on the right.</summary>
 public sealed class WorkspaceViewModel : ObservableObject
 {
-    const int MostHits = 200;
+    const int MostHits = 200, MostSymptoms = 4;
 
+    readonly OwnNotes notes;
     readonly HashSet<string> expanded = [];
     readonly IReadOnlyList<KindItem> allKinds = Enum.GetValues<DocumentKind>().Select(k => new KindItem(k)).ToList();
 
@@ -25,6 +40,10 @@ public sealed class WorkspaceViewModel : ObservableObject
     readonly List<int> chosen = [];
 
     RepairLibrary? library;
+    IReadOnlyList<Symptom> symptoms = [];
+    ILookup<int, Document>? symptomDocuments;
+    IReadOnlyList<SymptomItem> symptomHits = [];
+    Browse browse;
     IReadOnlyDictionary<string, string> groups = new Dictionary<string, string>();
     CarChoice? car;
     KindItem kind;
@@ -32,16 +51,25 @@ public sealed class WorkspaceViewModel : ObservableObject
     IReadOnlyList<HitItem> hits = [];
     IReadOnlyList<EngineItem> engines = [];
     IReadOnlyList<MonthItem> months = [];
-    string search = "", countText = "";
+    string search = "", countText = "", meaning = "";
     VinResult? vin;
     bool isFilling;
     int filling, searching;
 
-    public WorkspaceViewModel()
+    /// <param name="notes">Null: those of the user.</param>
+    public WorkspaceViewModel(OwnNotes? notes = null)
     {
+        this.notes = notes ?? OwnNotes.Current;
         kind = allKinds[0];
-        Main = new PaneViewModel(() => Vehicle, Follow);
-        Side = new PaneViewModel(() => Vehicle, Follow);
+        Main = new PaneViewModel(() => Vehicle, Follow, this.notes);
+        Side = new PaneViewModel(() => Vehicle, Follow, this.notes);
+        this.notes.Changed += () =>
+        {
+            if (IsOwn)
+                _ = FillAsync();
+        };
+        this.notes.Failed += reason => Main.Tell(Loc.T("Own.Failed", reason));
+        ShowSymptomCommand = new RelayCommand(p => { if (p is SymptomItem item) Show(item.Symptom); });
         // The torque of one job must not stand beside another one
         Main.PropertyChanged += (_, e) =>
         {
@@ -78,6 +106,8 @@ public sealed class WorkspaceViewModel : ObservableObject
     public PaneViewModel Side { get; }
 
     public RelayCommand ClearSearchCommand { get; }
+
+    public RelayCommand ShowSymptomCommand { get; }
 
     public RelayCommand TakeVinCommand { get; }
 
@@ -213,6 +243,40 @@ public sealed class WorkspaceViewModel : ObservableObject
         }
     }
 
+    /// <summary>They come from the old TIS only.</summary>
+    public bool HasSymptoms => symptoms.Count > 0;
+
+    // The button that is left tells it too: only the one that is pressed counts
+    public bool IsByGroup { get => browse == Browse.Groups; set { if (value) BrowseBy(Browse.Groups); } }
+
+    public bool IsBySymptom { get => browse == Browse.Symptoms; set { if (value) BrowseBy(Browse.Symptoms); } }
+
+    public bool IsOwn { get => browse == Browse.Own; set { if (value) BrowseBy(Browse.Own); } }
+
+    void BrowseBy(Browse value)
+    {
+        if (browse == value)
+            return;
+        browse = value;
+        OnPropertyChanged(nameof(IsByGroup));
+        OnPropertyChanged(nameof(IsBySymptom));
+        OnPropertyChanged(nameof(IsOwn));
+        _ = FillAsync();
+    }
+
+    /// <summary>Opens the tree at a symptom, with the others closed.</summary>
+    void Show(Symptom symptom)
+    {
+        expanded.RemoveWhere(p => p.StartsWith(SymptomTree.PathStart, StringComparison.Ordinal));
+        var byId = symptoms.ToDictionary(s => s.Id);
+        for (var at = symptom; at != null; at = byId.GetValueOrDefault(at.Parent))
+            expanded.Add(SymptomTree.PathOf(at));
+        Search = "";
+        BrowseBy(Browse.Symptoms);
+        // It can be the same tree as before
+        _ = FillAsync();
+    }
+
     public IReadOnlyList<TreeNode> Tree
     {
         get => tree;
@@ -257,6 +321,31 @@ public sealed class WorkspaceViewModel : ObservableObject
 
     public string HitsText => hits.Count == 0 ? Loc.T("Search.None") : hits.Count >= MostHits ? Loc.T("Search.Many", MostHits) : Loc.T("Search.Count", hits.Count);
 
+    /// <summary>What was searched for in English; empty: the words as they are.</summary>
+    public string Meaning
+    {
+        get => meaning;
+        private set
+        {
+            if (SetProperty(ref meaning, value))
+                OnPropertyChanged(nameof(HasMeaning));
+        }
+    }
+
+    public bool HasMeaning => meaning.Length > 0;
+
+    public IReadOnlyList<SymptomItem> SymptomHits
+    {
+        get => symptomHits;
+        private set
+        {
+            if (SetProperty(ref symptomHits, value))
+                OnPropertyChanged(nameof(HasSymptomHits));
+        }
+    }
+
+    public bool HasSymptomHits => symptomHits.Count > 0;
+
     public VinResult? Vin
     {
         get => vin;
@@ -288,16 +377,25 @@ public sealed class WorkspaceViewModel : ObservableObject
             CountText = "";
             return;
         }
-        var (vehicle, wanted) = (Vehicle, kind.Kind);
+        var (vehicle, wanted, by, carName) = (Vehicle, kind.Kind, browse, car?.Chassis ?? "");
+        // The lists of the notes belong to this thread
+        var own = by == Browse.Own ? OwnTree.Read(notes, carName) : null;
         try
         {
             var (nodes, count) = await Task.Run(() =>
             {
+                if (own != null)
+                    return (OwnTree.Of(own, source.Find, d => IsFor(source, d, vehicle), expanded, out int shown), shown);
+                if (by == Browse.Symptoms)
+                {
+                    var found = SymptomTree.Of(symptoms, symptomDocuments ??= source.SymptomDocuments(), d => IsFor(source, d, vehicle), expanded, out int all);
+                    return (found, all);
+                }
                 var mineOnly = source.Documents(wanted).Where(d => IsFor(source, d, vehicle)).ToList();
                 return (DocumentTree.Of(mineOnly, groups, expanded), mineOnly.Count);
             });
             if (mine == filling)
-                (Tree, CountText) = (nodes, Loc.T("List.Count", count));
+                (Tree, CountText) = (nodes, count > 0 || by == Browse.Groups ? Loc.T("List.Count", count) : Loc.T(by == Browse.Own ? "Own.None" : "Symptoms.None"));
         }
         catch (Exception ex)
         {
@@ -314,27 +412,33 @@ public sealed class WorkspaceViewModel : ObservableObject
         Vin = null;
         if (library is not { } source || !IsSearching)
         {
-            Hits = [];
+            (Hits, SymptomHits, Meaning) = ([], [], "");
             return;
         }
-        var (text, vehicle) = (search, Vehicle);
+        var (text, vehicle, tree) = (search, Vehicle, symptoms);
+        // "Motor" is something else in English
+        bool isHungarian = Loc.Instance.Language == AppLanguage.Hungarian;
         try
         {
             // Wait for a pause in typing
             await Task.Delay(180);
             if (mine != searching)
                 return;
-            var (found, number) = await Task.Run(() =>
+            var (found, number, meanings, noticed) = await Task.Run(() =>
             {
-                var found = source.Search(text, d => IsFor(source, d, vehicle), MostHits);
+                var meanings = isHungarian ? HungarianWords.Translate(text) : WordMeaning.AsTyped(text);
+                var found = source.Search(text, d => IsFor(source, d, vehicle), MostHits, meanings);
+                var noticed = tree.Count == 0 ? [] : SymptomTree.Items(tree, RepairLibrary.SearchSymptoms(tree, meanings), symptomDocuments ??= source.SymptomDocuments(), d => IsFor(source, d, vehicle), MostSymptoms);
                 var number = VinResult.Of(source, text);
                 // "3411220" is the number of a job, though it could be one of a chassis; and seven letters are often just a word
-                return (found, number is { IsFound: true } ? found.Any(h => h.Match == MatchKind.Number) ? null : number : found.Count == 0 ? number : null);
+                return (found, number is { IsFound: true } ? found.Any(h => h.Match == MatchKind.Number) ? null : number : found.Count == 0 ? number : null, meanings, noticed);
             });
             if (mine != searching)
                 return;
             Hits = found.Select(h => new HitItem(h.Document, h.Document.Variant.Length > 0 ? $"{h.Document.Title} · {h.Document.Variant}" : h.Document.Title,
                 string.Join(" · ", new[] { Labels.Number(h.Document.Number), Labels.Kind(h.Document.Kind), h.Document.Source switch { DocumentSource.Tis => "TIS", DocumentSource.Book => "PDF", _ => "" }, h.Match == MatchKind.Text ? Loc.T("Search.InText") : "" }.Where(t => t.Length > 0)))).ToList();
+            SymptomHits = noticed;
+            Meaning = meanings.Any(m => m.Parts.Count > 0) ? Loc.T("Search.Meaning", string.Join(" + ", meanings.SelectMany(m => m.Parts.Count > 0 ? m.Parts.Select(p => string.Join('/', p.Take(3))) : [m.Own!]))) : "";
             Vin = number;
         }
         catch (Exception ex)
@@ -342,7 +446,7 @@ public sealed class WorkspaceViewModel : ObservableObject
             // Without the text: it can be a chassis number
             Log.Error("The search failed", ex);
             if (mine == searching)
-                Hits = [];
+                (Hits, SymptomHits, Meaning) = ([], [], "");
         }
     }
 
@@ -401,8 +505,16 @@ public sealed class WorkspaceViewModel : ObservableObject
     {
         this.library = library;
         groups = library?.Groups ?? new Dictionary<string, string>();
+        symptoms = library?.Symptoms ?? [];
+        symptomDocuments = null;
         car = null;
         expanded.Clear();
+        // What is noticed comes first in the tree, and is what most look for
+        if (symptoms.Count > 0)
+            expanded.Add(SymptomTree.PathOf(symptoms[0]));
+        expanded.UnionWith(OwnTree.Paths);
+        IsByGroup = true;
+        OnPropertyChanged(nameof(HasSymptoms));
         isFilling = true;
         OnPropertyChanged(nameof(Kinds));
         isFilling = false;

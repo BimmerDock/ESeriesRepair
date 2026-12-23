@@ -7,7 +7,10 @@ namespace ESeriesRepair.Core.Library;
 /// <param name="Failed">What is there but could not be read, or books that were not in the folder: worth another try.</param>
 public sealed record SourceContents(DocumentSource Source, string Version, string Date, int Documents, int Pictures, IReadOnlyList<string> Lacking, IReadOnlyList<string> Failed)
 {
-    public bool IsComplete => Documents > 0 && Failed.Count == 0;
+    /// <summary>The TIS was added by an app that did not know its tree of symptoms yet.</summary>
+    public bool LacksSymptoms { get; init; }
+
+    public bool IsComplete => Documents > 0 && Failed.Count == 0 && !LacksSymptoms;
 }
 
 public sealed partial class RepairLibrary
@@ -25,7 +28,7 @@ public sealed partial class RepairLibrary
             if (s.Source == DocumentSource.Book)
                 failed.AddRange(BookFolder.MissingFrom(Query("SELECT key FROM document WHERE source = $0", r => r.GetString(0), (int)DocumentSource.Book)));
             return new SourceContents(s.Source, s.Version, s.Date, documents.GetValueOrDefault((int)s.Source), pictures.GetValueOrDefault((int)s.Source),
-                problems[s.Source].Where(IsLacking).Select(p => p.Item).ToList(), failed);
+                problems[s.Source].Where(IsLacking).Select(p => p.Item).ToList(), failed) { LacksSymptoms = s.Source == DocumentSource.Tis && !HasSymptoms };
         }).ToList();
     }
 

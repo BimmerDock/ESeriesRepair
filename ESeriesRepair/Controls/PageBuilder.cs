@@ -32,7 +32,14 @@ public sealed record PageContext(
 
     /// <summary>The rows that the reader was sent to; null: none.</summary>
     public Predicate<TorqueRow>? Wanted { get; init; }
+
+    /// <summary>Null: nothing can be ticked off, as on paper.</summary>
+    public PointMarks? Points { get; init; }
 }
+
+/// <summary>What can be ticked off on the page.</summary>
+/// <param name="Keys">From <see cref="JobPoints"/>.</param>
+public sealed record PointMarks(IReadOnlyDictionary<object, string> Keys, Func<string, bool> IsDone, Action<string, bool> Tick);
 
 /// <param name="Text">The words that were clicked: "34 11 2AZ" names a row of the page.</param>
 /// <param name="Choices">All that the link can lead to, with the target.</param>
@@ -48,6 +55,9 @@ public sealed class PageBuilder(PageContext context)
 
     /// <summary>The part that the mark was written for last: the rows of a part have one mark together.</summary>
     PartMark? marked;
+
+    /// <summary>The steps are counted as they are shown.</summary>
+    int steps;
 
     /// <summary>The first row that the reader was sent to.</summary>
     public TableRow? FirstWanted { get; private set; }
@@ -211,6 +221,8 @@ public sealed class PageBuilder(PageContext context)
         {
             var entry = new System.Windows.Documents.ListItem();
             entry.Blocks.AddRange(Close(Blocks(item.Blocks), 3));
+            if (AddTick(item, entry.Blocks, entry))
+                list.MarkerStyle = TextMarkerStyle.None;
             list.ListItems.Add(entry);
         }
         return list;
@@ -221,7 +233,7 @@ public sealed class PageBuilder(PageContext context)
     {
         int longest = source.Items.Max(i => i.Label.Sum(t => t.Value.Length));
         var table = new System.Windows.Documents.Table { CellSpacing = 0, Margin = new Thickness(0, 0, 0, 8) };
-        table.Columns.Add(new TableColumn { Width = new GridLength(Math.Clamp(12 + longest * 9, 22, 150)) });
+        table.Columns.Add(new TableColumn { Width = new GridLength(Math.Clamp(12 + longest * 9, source.Items.Any(IsTicked) ? 40 : 22, 150)) });
         // Not a star: beside a fixed column WPF would leave it only the width of one letter
         table.Columns.Add(new TableColumn { Width = GridLength.Auto });
         var group = new TableRowGroup();
@@ -229,9 +241,12 @@ public sealed class PageBuilder(PageContext context)
         foreach (var item in source.Items)
         {
             var row = new TableRow();
-            var label = new TableCell(Line(item.Label, new Thickness(0, 0, 6, 3)));
+            // An empty box to tick on paper gives its place to the one of the screen
+            bool isBox = IsTicked(item) && !item.Label.Any(t => t.Value.Any(char.IsLetterOrDigit));
+            var label = isBox ? new TableCell() : new TableCell(Line(item.Label, new Thickness(0, 0, 6, 3)));
             var text = new TableCell();
             text.Blocks.AddRange(Close(Blocks(item.Blocks), 3));
+            AddTick(item, isBox ? label.Blocks : text.Blocks, row);
             row.Cells.Add(label);
             row.Cells.Add(text);
             group.Rows.Add(row);
@@ -254,6 +269,7 @@ public sealed class PageBuilder(PageContext context)
         {
             var section = new Section { Margin = new Thickness(0, 0, 0, 10) };
             section.Blocks.AddRange(Blocks(step.Content).ToList());
+            AddStepTick(step, section.Blocks, section);
             return section;
         }
         var table = new System.Windows.Documents.Table { CellSpacing = 0, Margin = new Thickness(0, 0, 0, 14) };
@@ -264,10 +280,73 @@ public sealed class PageBuilder(PageContext context)
         pictures.Blocks.AddRange(Blocks(step.Pictures).ToList());
         var text = new TableCell();
         text.Blocks.AddRange(Blocks(step.Content).ToList());
+        AddStepTick(step, text.Blocks, row);
         row.Cells.Add(pictures);
         row.Cells.Add(text);
         table.RowGroups.Add(new TableRowGroup { Rows = { row } });
         return table;
+    }
+
+    /// <summary>It can be ticked off.</summary>
+    bool IsTicked(P.ListItem item) => context.Points?.Keys.ContainsKey(item) == true;
+
+    /// <summary>"Step 3" above what is to do.</summary>
+    void AddStepTick(Step step, BlockCollection blocks, TextElement whole)
+    {
+        if (TickOf(step, whole) is not { } tick)
+            return;
+        tick.Content = Loc.T("Points.Step", ++steps);
+        var line = new BlockUIContainer(tick) { Margin = new Thickness(0, 0, 0, 4) };
+        if (blocks.FirstBlock is { } first)
+            blocks.InsertBefore(first, line);
+        else
+            blocks.Add(line);
+    }
+
+    /// <summary>In the line itself, before its first word.</summary>
+    bool AddTick(P.ListItem item, BlockCollection blocks, TextElement whole)
+    {
+        if (TickOf(item, whole) is not { } tick)
+            return false;
+        if (blocks.FirstBlock is not System.Windows.Documents.Paragraph paragraph)
+        {
+            paragraph = new System.Windows.Documents.Paragraph { Margin = new Thickness(0) };
+            if (blocks.FirstBlock is { } first)
+                blocks.InsertBefore(first, paragraph);
+            else
+                blocks.Add(paragraph);
+        }
+        AutomationProperties.SetName(tick, string.Concat(item.Blocks.OfType<P.Paragraph>().Take(1).SelectMany(p => p.Texts).Select(t => t.Value)));
+        tick.Margin = new Thickness(0, 0, 8, 0);
+        var box = new InlineUIContainer(tick) { BaselineAlignment = BaselineAlignment.Center };
+        if (paragraph.Inlines.FirstInline is { } word)
+            paragraph.Inlines.InsertBefore(word, box);
+        else
+            paragraph.Inlines.Add(box);
+        return true;
+    }
+
+    /// <param name="whole">Goes grey when it is done.</param>
+    CheckBox? TickOf(object point, TextElement whole)
+    {
+        if (context.Points is not { } points || !points.Keys.TryGetValue(point, out string? key))
+            return null;
+        var tick = new CheckBox { IsChecked = points.IsDone(key), MinWidth = 0, MinHeight = 0, Padding = new Thickness(8, 0, 0, 0), Cursor = Cursors.Hand };
+        Show();
+        tick.Click += (_, _) =>
+        {
+            Show();
+            points.Tick(key, tick.IsChecked == true);
+        };
+        return tick;
+
+        void Show()
+        {
+            if (tick.IsChecked == true)
+                whole.SetResourceReference(TextElement.ForegroundProperty, "TextFillColorTertiaryBrush");
+            else
+                whole.ClearValue(TextElement.ForegroundProperty);
+        }
     }
 
     /// <summary>

@@ -97,6 +97,44 @@ public sealed class TisTests : IDisposable
         Assert.Equal((4, 2), shown);
     }
 
+    static string[] SymptomsOf(RepairLibrary library)
+    {
+        var documents = library.SymptomDocuments();
+        var names = library.Symptoms.ToDictionary(s => s.Id, s => s.Name);
+        return library.Symptoms.Select(s => $"{names.GetValueOrDefault(s.Parent)}/{s.Name}: {string.Join(' ', documents[s.Id].Select(d => d.Key).Order())}").ToArray();
+    }
+
+    // What is noticed comes first; a document is only at the most exact symptom, and in the newer edition where there is one
+    static readonly string[] Symptoms = ["/Noticed: ", "Noticed/Too wet: TIS-3", "Noticed/Squeaks: REP-JOB-A TIS-2", "/Parts: TIS-9", "Parts/Gadget: TIS-2"];
+
+    [Fact]
+    public void The_symptoms_lead_to_the_documents() => Assert.Equal(Symptoms, SymptomsOf(Import()));
+
+    [Fact]
+    public void A_library_that_has_the_TIS_already_gets_the_symptoms()
+    {
+        Import();
+        RepairLibrary.ReleaseFiles();
+        using (var connection = LibraryFormat.Open(ista.Library, Microsoft.Data.Sqlite.SqliteOpenMode.ReadWrite, pooled: false))
+        using (var command = connection.CreateCommand())
+        {
+            command.CommandText = "DROP TABLE symptom; DROP TABLE symptom_document;";
+            command.ExecuteNonQuery();
+        }
+        var before = RepairLibrary.Open(ista.Library);
+        Assert.False(before.HasSymptoms);
+        Assert.Empty(before.Symptoms);
+        Assert.Empty(before.SymptomDocuments());
+        Assert.False(before.Contents().Single(c => c.Source == DocumentSource.Tis).IsComplete);
+        string[] keys = Keys(before);
+
+        LibraryBuilder.AddTis(ista.Library, TisDisc.Find(ista.Folder)!, null, default);
+        var after = RepairLibrary.Open(ista.Library);
+        Assert.Equal(Symptoms, SymptomsOf(after));
+        Assert.Equal(keys, Keys(after));
+        Assert.True(after.Contents().Single(c => c.Source == DocumentSource.Tis).IsComplete);
+    }
+
     [Fact]
     public void Pictures_are_unpacked()
     {

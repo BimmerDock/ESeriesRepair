@@ -20,6 +20,8 @@ public partial class App : Application
         };
         Films.RemoveOld();
         AppSettings.Load();
+        OwnNotes.Current = new OwnNotes(OwnNotes.FilePath);
+        OwnNotes.Current.Load();
         Loc.Instance.SetLanguage(AppSettings.Current.EffectiveLanguage);
         base.OnStartup(e);
         MainViewModel.ApplyTheme(AppSettings.Current.Theme);

@@ -39,6 +39,8 @@ public sealed partial class MainViewModel : ObservableObject
         CancelCommand = new RelayCommand(() => work?.Cancel());
         CarsCommand = new RelayCommand(() => Section = Section.Cars);
         // The keys work wherever the focus is, but only for what is seen
+        ExportNotesCommand = new RelayCommand(ExportNotes);
+        ImportNotesCommand = new RelayCommand(ImportNotes);
         EscapeCommand = new RelayCommand(() => Workspace.EscapeCommand.Execute(null), () => IsRepair);
         BackCommand = new RelayCommand(() => Workspace.Main.BackCommand.Execute(null), () => IsRepair && Workspace.Main.BackCommand.CanExecute(null));
         ShowLibraryCommand = new RelayCommand(() => Start("explorer.exe", $"/select,\"{libraryPath}\""), () => File.Exists(libraryPath));

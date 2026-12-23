@@ -14,7 +14,7 @@ public sealed class HelpViewModel : ObservableObject
     internal static readonly (string Title, string[] Items)[] Contents =
     [
         ("Help.Start", ["Help.ReadIn", "Help.Tis", "Help.Books", "Help.Contents", "Help.Laptop", "Help.Car", "Help.Details"]),
-        ("Help.Work", ["Help.Tree", "Help.Search", "Help.Beside", "Help.Bar", "Help.Print"]),
+        ("Help.Work", ["Help.Tree", "Help.Symptom", "Help.Search", "Help.Hungarian", "Help.Beside", "Help.Bar", "Help.Points", "Help.Own", "Help.Print"]),
         ("Help.Safe", ["Help.Check", "Help.Variant", "Help.Others", "Help.Unknown"]),
     ];
 

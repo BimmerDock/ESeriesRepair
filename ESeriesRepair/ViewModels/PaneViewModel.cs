@@ -26,6 +26,7 @@ public sealed class PaneViewModel : ObservableObject
     readonly Stack<FollowedLink> history = new();
     readonly Func<VehicleFilter> vehicle;
     readonly Action<FollowedLink> follow;
+    readonly OwnNotes notes;
     RepairLibrary? library;
     FollowedLink? open;
     FlowDocument? page;
@@ -33,14 +34,31 @@ public sealed class PaneViewModel : ObservableObject
     string? note;
     IReadOnlyList<TargetItem> targets = [];
     IReadOnlyList<LinkGroup> links = [];
-    bool showOthers, isFilling;
+    IReadOnlyDictionary<object, string> points = new Dictionary<object, string>();
+    bool showOthers, isFilling, isWriting;
     int loading;
 
     /// <param name="follow">What to do with a link of the page.</param>
-    public PaneViewModel(Func<VehicleFilter> vehicle, Action<FollowedLink> follow)
+    public PaneViewModel(Func<VehicleFilter> vehicle, Action<FollowedLink> follow, OwnNotes notes)
     {
         this.vehicle = vehicle;
         this.follow = follow;
+        this.notes = notes;
+        notes.Changed += ToldOwn;
+        WriteCommand = new RelayCommand(() =>
+        {
+            isWriting = !isWriting || OwnText.Length > 0;
+            OnPropertyChanged(nameof(HasOwnText));
+            if (isWriting)
+                Writing?.Invoke();
+        });
+        RestartCommand = new RelayCommand(() =>
+        {
+            if (Document is not { } document)
+                return;
+            notes.Restart(document.Key, Car);
+            Refresh();
+        });
         BackCommand = new RelayCommand(Back, () => history.Count > 0);
         CloseCommand = new RelayCommand(Close);
         CloseEnlargedCommand = new RelayCommand(() => Enlarged = null);
@@ -50,6 +68,9 @@ public sealed class PaneViewModel : ObservableObject
     /// <summary>A page was built; the row is the one the reader was sent to.</summary>
     public event Action<TableRow?>? Shown;
 
+    /// <summary>The reader wants to write a note.</summary>
+    public event Action? Writing;
+
     public RelayCommand BackCommand { get; }
 
     public RelayCommand CloseCommand { get; }
@@ -58,7 +79,62 @@ public sealed class PaneViewModel : ObservableObject
 
     public RelayCommand FollowCommand { get; }
 
+    public RelayCommand WriteCommand { get; }
+
+    public RelayCommand RestartCommand { get; }
+
     public Document? Document => open?.Target;
+
+    // ---- What the reader added -----------------------------------------------------------------------------------
+
+    /// <summary>The ticks are for one car: the same job can be under way on another.</summary>
+    string Car => vehicle().Chassis.FirstOrDefault() ?? "";
+
+    public bool IsStarred
+    {
+        get => Document is { } document && notes[document.Key].IsStarred;
+        set
+        {
+            if (Document is { } document && value != IsStarred)
+                notes.Star(document.Key, value);
+        }
+    }
+
+    public string OwnText
+    {
+        get => Document is { } document ? notes[document.Key].Text : "";
+        set
+        {
+            if (Document is not { } document || value == OwnText)
+                return;
+            // The box stays while it is written in, even when all of it is deleted
+            isWriting = true;
+            notes.Write(document.Key, value);
+        }
+    }
+
+    /// <summary>There is a note, or one is about to be written.</summary>
+    public bool HasOwnText => IsOpen && (isWriting || OwnText.Length > 0);
+
+    int Done => Document is { } document && notes.Job(document.Key, Car) is { } job ? points.Values.Count(job.Done.Contains) : 0;
+
+    public bool IsStarted => Done > 0;
+
+    public string DoneText => Done == points.Count ? Loc.T("Points.All", points.Count) : Loc.T("Points.Done", Done, points.Count);
+
+    void ToldOwn()
+    {
+        foreach (string name in new[] { nameof(IsStarred), nameof(OwnText), nameof(HasOwnText), nameof(IsStarted), nameof(DoneText) })
+            OnPropertyChanged(name);
+    }
+
+    PointMarks MarksOf(Document document, string car)
+    {
+        var done = notes.Job(document.Key, car)?.Done ?? [];
+        return new PointMarks(points, done.Contains, (point, isDone) => notes.Tick(document.Key, car, point, isDone, points.Count));
+    }
+
+    // ---- The page ------------------------------------------------------------------------------------------------
 
     public FollowedLink? Current => open;
 
@@ -181,6 +257,8 @@ public sealed class PaneViewModel : ObservableObject
         Note = null;
         Links = [];
         Targets = [];
+        points = new Dictionary<object, string>();
+        isWriting = false;
         Told();
     }
 
@@ -192,8 +270,11 @@ public sealed class PaneViewModel : ObservableObject
 
     void Go(FollowedLink link)
     {
+        if (link.Target != open?.Target)
+            isWriting = false;
         open = link;
         Enlarged = null;
+        points = new Dictionary<object, string>();
         isFilling = true;
         Targets = PageBuilder.Names(link.Choices).Select(n => new TargetItem(n.Document, n.Name)).ToList();
         isFilling = false;
@@ -205,6 +286,7 @@ public sealed class PaneViewModel : ObservableObject
     {
         foreach (string name in new[] { nameof(Document), nameof(IsOpen), nameof(IsEmpty), nameof(Title), nameof(Info), nameof(Target) })
             OnPropertyChanged(name);
+        ToldOwn();
     }
 
     /// <summary>After a change of the car or the language.</summary>
@@ -223,16 +305,18 @@ public sealed class PaneViewModel : ObservableObject
         var (car, others) = (vehicle(), showOthers);
         try
         {
-            var (loaded, found) = await Task.Run(() =>
+            var (loaded, found, ticks) = await Task.Run(() =>
             {
                 var loaded = LoadedPage.Read(source, link.Target, car, others);
-                return (loaded, PageLinks.Of(loaded.Page));
+                return (loaded, PageLinks.Of(loaded.Page), JobPoints.Of(loaded.Page, link.Target.Kind));
             });
             if (mine != loading)
                 return;
             var torque = loaded.TorqueFor(link.Target, link.Text, car);
             Note = torque?.Note;
-            var builder = new PageBuilder(loaded.Context(follow, p => Enlarged = p, Play, () => ShowOthers = true, torque == null ? null : torque.Names));
+            points = ticks;
+            ToldOwn();
+            var builder = new PageBuilder(loaded.Context(follow, p => Enlarged = p, Play, () => ShowOthers = true, torque == null ? null : torque.Names) with { Points = MarksOf(link.Target, Car) });
             Page = builder.Build(loaded.Page);
             Links = link.Target.Kind == DocumentKind.Repair ? GroupsOf(found, loaded.Links) : [];
             Shown?.Invoke(builder.FirstWanted);

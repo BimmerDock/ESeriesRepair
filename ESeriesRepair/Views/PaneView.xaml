@@ -41,6 +41,15 @@
         <Border DockPanel.Dock="Top" Style="{StaticResource WarningBarStyle}" Margin="16,4" Visibility="{Binding HasNote, Converter={StaticResource BoolToVisibility}}">
             <TextBlock TextWrapping="Wrap" Text="{Binding Note}"/>
         </Border>
+        <DockPanel DockPanel.Dock="Top" Margin="16,4" Visibility="{Binding HasOwnText, Converter={StaticResource BoolToVisibility}}">
+            <TextBlock Style="{StaticResource GlyphStyle}" Text="&#xE70B;" VerticalAlignment="Top" Margin="0,9,10,0" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
+            <TextBox x:Name="OwnBox" AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="130" VerticalScrollBarVisibility="Auto" SpellCheck.IsEnabled="False"
+                     Text="{Binding OwnText, UpdateSourceTrigger=PropertyChanged}" ToolTip="{l:T Own.Text.Hint}" AutomationProperties.Name="{l:T Own.Text}"/>
+        </DockPanel>
+        <DockPanel DockPanel.Dock="Top" Margin="16,4" Visibility="{Binding IsStarted, Converter={StaticResource BoolToVisibility}}">
+            <Button DockPanel.Dock="Right" Content="{l:T Points.Restart}" ToolTip="{l:T Points.Restart.Hint}" Command="{Binding RestartCommand}"/>
+            <TextBlock VerticalAlignment="Center" Text="{Binding DoneText, Mode=OneWay}" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
+        </DockPanel>
         <Grid>
             <FlowDocumentScrollViewer x:Name="Viewer" Document="{Binding Page}" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"/>
             <Border Background="{DynamicResource SolidBackgroundFillColorBaseBrush}" Visibility="{Binding IsEnlarged, Converter={StaticResource BoolToVisibility}}">

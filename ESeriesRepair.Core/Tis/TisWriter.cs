@@ -11,7 +11,8 @@ namespace ESeriesRepair.Core.Tis;
 
 /// <summary>
 /// Adds to a library what the old TIS has and ISTA lacks: the inspection sheets, and documents that were dropped later or are
-/// no longer listed for some of the older cars. What both have is left out, since ISTA has the newer edition.
+/// no longer listed for some of the older cars. What both have is left out, since ISTA has the newer edition. The tree of
+/// symptoms leads to both. A library that has the documents already only gets the tree.
 /// </summary>
 sealed partial class TisWriter(SqliteConnection connection, TisDisc disc, IProgress<BuildProgress>? progress, CancellationToken cancel) : LibraryWriter(connection, progress, cancel)
 {
@@ -28,8 +29,12 @@ sealed partial class TisWriter(SqliteConnection connection, TisDisc disc, IProgr
     public BuildResult Run()
     {
         using var transaction = Connection.BeginTransaction();
-        using (var source = Command("INSERT INTO source VALUES ($id, 'TIS', $version, $date, $imported)", "$id", "$version", "$date", "$imported"))
+        bool isThere = Read($"SELECT COUNT(*) FROM source WHERE id = {LibraryFormat.Tis}", r => r.GetInt32(0)).Single() > 0;
+        if (!isThere)
+        {
+            using var source = Command("INSERT INTO source VALUES ($id, 'TIS', $version, $date, $imported)", "$id", "$version", "$date", "$imported");
             Run(source, LibraryFormat.Tis, disc.Version, disc.Date, DateTime.UtcNow.ToString("s", CultureInfo.InvariantCulture));
+        }
         Report(BuildPhase.Cars, 0, 1);
         foreach (var (id, data) in Read("SELECT id, data FROM fit", r => (r.GetInt32(0), r.GetString(1))))
             Fits[data] = id;
@@ -52,7 +57,16 @@ sealed partial class TisWriter(SqliteConnection connection, TisDisc disc, IProgr
         pages = [.. pages.OrderBy(p => p.Chosen.Document.Id)];
         pages = WithoutReworded(pages, existing, known);
         var titles = pages.ToDictionary(p => p.Chosen.Document.Id, TitleOf);
+        if (isThere)
+        {
+            FindStored(pages, titles);
+            StoreSymptoms(pages, index, known);
+            transaction.Commit();
+            // What cannot be read was told when the documents were added
+            return new BuildResult(0, 0, [], TimeSpan.Zero);
+        }
         var stored = Store(pages, titles, DifferencesOf(pages, titles), index);
+        StoreSymptoms(pages, index, known);
         StoreLinks(pages, index, known);
         int pictures = StorePictures(pages);
         StoreProblems();
@@ -289,6 +303,24 @@ sealed partial class TisWriter(SqliteConnection connection, TisDisc disc, IProgr
         return result;
     }
 
+    /// <summary>Most types of cars have the same sheets as others; a few of the other documents are there twice.</summary>
+    static IEnumerable<IGrouping<string, Prepared>> Alike(List<Prepared> pages, Dictionary<int, string> titles) =>
+        pages.GroupBy(p => $"{p.Chosen.Document.Kind} {Convert.ToHexString(p.Hash)} {titles[p.Chosen.Document.Id]} {(p.Chosen.Document.Kind == TisKind.Inspection ? "" : $"{p.Chosen.Document.Number} {p.Chosen.Wanted?.Write()}")}");
+
+    static string KeyOf(TisDocument document) => $"TIS-{document.Id}";
+
+    /// <summary>The numbers that the documents got when they were added.</summary>
+    void FindStored(List<Prepared> pages, Dictionary<int, string> titles)
+    {
+        var ids = Read($"SELECT key, id FROM document WHERE source = {LibraryFormat.Tis}", r => (Key: r.GetString(0), Id: r.GetInt32(1))).ToDictionary(d => d.Key, d => d.Id);
+        foreach (var group in Alike(pages, titles))
+        {
+            int id = group.Select(p => ids.GetValueOrDefault(KeyOf(p.Chosen.Document))).FirstOrDefault(i => i > 0);
+            foreach (var page in group)
+                page.Id = id;
+        }
+    }
+
     int Store(List<Prepared> pages, Dictionary<int, string> titles, Dictionary<int, string> differences, TisIndex index)
     {
         using var findContent = Command("SELECT id FROM content WHERE hash = $hash", "$hash");
@@ -297,8 +329,7 @@ sealed partial class TisWriter(SqliteConnection connection, TisDisc disc, IProgr
         using var insertText = Command($"INSERT INTO document_text VALUES ($document, '{LibraryFormat.English}', $title, $variant, $content)", "$document", "$title", "$variant", "$content");
         using var insertSearch = Command("INSERT INTO document_search (rowid, number, title, body) VALUES ($id, $number, $title, $body)", "$id", "$number", "$title", "$body");
         int next = Read("SELECT COALESCE(MAX(id), 0) FROM document", r => r.GetInt32(0)).Single(), count = 0;
-        // Most types of cars have the same sheets as others; a few of the other documents are there twice
-        foreach (var group in pages.GroupBy(p => $"{p.Chosen.Document.Kind} {Convert.ToHexString(p.Hash)} {titles[p.Chosen.Document.Id]} {(p.Chosen.Document.Kind == TisKind.Inspection ? "" : $"{p.Chosen.Document.Number} {p.Chosen.Wanted?.Write()}")}"))
+        foreach (var group in Alike(pages, titles))
         {
             var page = group.First();
             var document = page.Chosen.Document;
@@ -314,7 +345,7 @@ sealed partial class TisWriter(SqliteConnection connection, TisDisc disc, IProgr
                 variant = VariantOf(group.SelectMany(p => CarsOf(p.Chosen.Document, index) ?? []));
             }
             long content = (long?)Scalar(findContent, page.Hash) ?? (long)Scalar(insertContent, page.Hash, LibraryFormat.Pack(page.Xml))!;
-            Run(insertDocument, id, $"TIS-{document.Id}", LibraryFormat.Tis, (int)KindOf(document), number, NumberOf(fit), GroupOf(document, page.Page));
+            Run(insertDocument, id, KeyOf(document), LibraryFormat.Tis, (int)KindOf(document), number, NumberOf(fit), GroupOf(document, page.Page));
             Run(insertText, id, title, variant, content);
             Run(insertSearch, id, number, $"{title} {variant}", PageText.Plain(page.Page.Page));
         }
@@ -373,6 +404,47 @@ sealed partial class TisWriter(SqliteConnection connection, TisDisc disc, IProgr
         if (found.Length < 2 || !groups.ContainsKey(found[..2]))
             return "";
         return found.Length >= 4 && groups.ContainsKey(found[..4]) ? found[..4] : found[..2];
+    }
+
+    void StoreSymptoms(List<Prepared> pages, TisIndex index, Dictionary<int, IReadOnlyList<Known>> known)
+    {
+        var added = pages.Where(p => p.Id > 0).ToDictionary(p => p.Chosen.Document.Id, p => p.Id);
+        var children = index.Symptoms.OrderBy(s => s.Order).ThenBy(s => s.Name, StringComparer.OrdinalIgnoreCase).ToLookup(s => s.Parent);
+        Execute(LibraryFormat.SymptomSchema);
+        using var insert = Command("INSERT INTO symptom VALUES ($id, $parent, $name)", "$id", "$parent", "$name");
+        using var insertDocument = Command("INSERT INTO symptom_document VALUES ($symptom, $document)", "$symptom", "$document");
+        using var linked = Command("SELECT COUNT(*) FROM link WHERE document = $document AND target = $target", "$document", "$target");
+        var stored = index.OfSymptoms.SelectMany(s => s).Distinct().ToDictionary(d => d, Stored);
+        int next = 0;
+        // Only the tops are negative: first what is noticed, then the parts of the car
+        foreach (var top in children[0].OrderBy(s => s.Id))
+            Add(top, 0);
+
+        // Gives back what was found below; a symptom without any document is of no use
+        HashSet<int> Add(TisSymptom symptom, int parent)
+        {
+            int id = ++next;
+            var below = new HashSet<int>();
+            foreach (var child in children[symptom.Id])
+                below.UnionWith(Add(child, id));
+            var own = index.OfSymptoms[symptom.Id].SelectMany(d => stored[d]).Where(d => !below.Contains(d)).ToHashSet();
+            if (own.Count + below.Count > 0)
+                Run(insert, id, parent, symptom.Name.Length > 0 ? char.ToUpperInvariant(symptom.Name[0]) + symptom.Name[1..] : "…");
+            foreach (int document in own)
+                Run(insertDocument, id, document);
+            below.UnionWith(own);
+            return below;
+        }
+
+        // For some cars it is in ISTA, for others only in the TIS. The enclosures of an information open from its page
+        List<int> Stored(int document)
+        {
+            var ids = (known.GetValueOrDefault(document) ?? []).Select(k => k.Id).Distinct().ToList();
+            var main = ids.Where(i => !ids.Any(o => o != i && IsLinked(o, i) && !IsLinked(i, o))).ToList();
+            return added.TryGetValue(document, out int own) ? [.. main, own] : main;
+        }
+
+        bool IsLinked(int from, int to) => (long)Scalar(linked, from, to)! > 0;
     }
 
     void StoreLinks(List<Prepared> pages, TisIndex index, Dictionary<int, IReadOnlyList<Known>> known)

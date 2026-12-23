@@ -26,6 +26,19 @@ sealed class TisDump(byte[] data)
             return value is >= 0 and <= int.MaxValue ? (int)value : 0;
         }
 
+        /// <summary>A whole number that can be negative.</summary>
+        public int Signed(int column)
+        {
+            var bytes = data.AsSpan(Start[column], Length[column]);
+            if (bytes.Length == 0 || bytes[0] >= 0x80)
+                return Number(column);
+            // Everything the other way round, so that the database can sort the bytes
+            long value = 0;
+            for (int i = 1; i <= 0x3F - bytes[0]; i++)
+                value = value * 100 + (i < bytes.Length && bytes[i] <= 101 ? 101 - bytes[i] : 0);
+            return value <= int.MaxValue ? (int)-value : 0;
+        }
+
         public string Text(int column) => Encoding.Latin1.GetString(data, Start[column], Length[column]).Trim();
     }
 
