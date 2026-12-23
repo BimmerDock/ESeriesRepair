@@ -23,6 +23,7 @@
                 <DockPanel Width="76" Margin="0,8" LastChildFill="False">
                     <RadioButton DockPanel.Dock="Top" Style="{StaticResource MenuButtonStyle}" GroupName="Menu" Tag="&#xE804;" Content="{l:T Nav.Cars}" IsChecked="{Binding IsCars}"/>
                     <RadioButton DockPanel.Dock="Top" Style="{StaticResource MenuButtonStyle}" GroupName="Menu" Tag="&#xE90F;" Content="{l:T Nav.Repair}" IsChecked="{Binding IsRepair}"/>
+                    <RadioButton DockPanel.Dock="Top" Style="{StaticResource MenuButtonStyle}" GroupName="Menu" Tag="&#xE9D5;" Content="{l:T Nav.Sheet}" IsChecked="{Binding IsSheet}"/>
                     <RadioButton DockPanel.Dock="Bottom" Style="{StaticResource MenuButtonStyle}" GroupName="Menu" Tag="&#xE946;" Content="{l:T Nav.About}" IsChecked="{Binding IsAbout}"/>
                     <RadioButton DockPanel.Dock="Bottom" Style="{StaticResource MenuButtonStyle}" GroupName="Menu" Tag="&#xE713;" Content="{l:T Nav.Settings}" IsChecked="{Binding IsSettings}"/>
                     <RadioButton DockPanel.Dock="Bottom" Style="{StaticResource MenuButtonStyle}" GroupName="Menu" Tag="&#xE897;" Content="{l:T Nav.Help}" IsChecked="{Binding IsHelp}"/>
@@ -32,6 +33,7 @@
                 <Grid>
                     <v:CarsView DataContext="{Binding Cars}" Visibility="{Binding DataContext.IsCars, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVisibility}}"/>
                     <v:WorkspaceView x:Name="Workspace" DataContext="{Binding Workspace}" Visibility="{Binding DataContext.IsRepair, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVisibility}}"/>
+                    <v:WorksheetView DataContext="{Binding Workspace.Sheet}" Visibility="{Binding DataContext.IsSheet, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVisibility}}"/>
                     <v:HelpView DataContext="{Binding Help}" Visibility="{Binding DataContext.IsHelp, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVisibility}}"/>
                     <v:AboutView Visibility="{Binding IsAbout, Converter={StaticResource BoolToVisibility}}"/>
                     <v:SettingsView Visibility="{Binding IsSettings, Converter={StaticResource BoolToVisibility}}"/>

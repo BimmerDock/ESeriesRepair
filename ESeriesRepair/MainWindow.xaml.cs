@@ -28,6 +28,8 @@ public partial class MainWindow : Window
             case (Key.P, ModifierKeys.Control):
                 if (main.IsRepair && main.Workspace.PrintCommand.CanExecute(null))
                     main.Workspace.PrintCommand.Execute(null);
+                else if (main.IsSheet && main.Workspace.Sheet.PrintCommand.CanExecute(null))
+                    main.Workspace.Sheet.PrintCommand.Execute(null);
                 break;
             case (Key.K, ModifierKeys.Control):
                 main.Section = Section.Repair;

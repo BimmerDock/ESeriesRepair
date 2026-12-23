@@ -72,6 +72,13 @@ public sealed class AppSettings
         Save();
     }
 
+    /// <summary>It was saved as an own car, and is listed there.</summary>
+    public void Forget(CarChoice car)
+    {
+        if (RecentCars.Remove(car))
+            Save();
+    }
+
     public static void Load()
     {
         try

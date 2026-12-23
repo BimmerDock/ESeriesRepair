@@ -169,6 +169,86 @@ public sealed class WorkspaceTests : IDisposable
         Assert.Single(notes.Jobs);
     });
 
+    [Fact]
+    public void An_own_car_has_its_own_notes_and_worksheet() => With((_, library) =>
+    {
+        var notes = new OwnNotes();
+        var workspace = new WorkspaceViewModel(notes) { Confirm = _ => true };
+        workspace.Reset(library);
+        workspace.Choose(new CarChoice("E87"));
+        workspace.Open(library.Find("REP-JOB-A")!);
+        Until(() => workspace.Main.HasLinks);
+        workspace.Main.OwnText = "for all";
+
+        workspace.EditCarCommand.Execute(null);
+        Assert.False(workspace.SaveCarCommand.CanExecute(null));
+        (workspace.CarName, workspace.CarPlate) = (" Blue ", "ABC-123");
+        workspace.SaveCarCommand.Execute(null);
+        Assert.Equal(("Blue", false, "ABC-123"), (workspace.CarTitle, workspace.IsEditingCar, workspace.Sheet.Plate));
+        // The engine is remembered with the car, which is not among the recent ones
+        workspace.Engine = workspace.Engines.Single(e => e.Engine == "N52");
+        var blue = Assert.Single(notes.Cars);
+        Assert.Equal(new CarChoice("E87", "N52"), blue.Car);
+
+        workspace.Main.WriteCommand.Execute(null);
+        workspace.Main.CarText = "for the blue one";
+        workspace.IsOnSheet = true;
+        Assert.True(workspace is { IsOnSheet: true, Main: { HasOwnText: true, HasCarText: true, OwnText: "for all" } });
+
+        // Any other E87
+        workspace.Choose(new CarChoice("E87"));
+        Assert.True(workspace is { IsOnSheet: false, HasOwnCar: false, Main: { HasOwnText: true, HasCarText: false } });
+        workspace.Choose(blue);
+        Assert.Equal(("for the blue one", true), (workspace.Main.CarText, workspace.IsOnSheet));
+        workspace.Sheet.Plate = "XYZ-789";
+        Assert.Contains("XYZ-789", workspace.CarDetail);
+
+        workspace.RemoveCarCommand.Execute(null);
+        Assert.Equal((false, "E87", 0), (workspace.HasOwnCar, workspace.Car!.Chassis, notes.Cars.Count));
+        Assert.True(notes.Sheet(blue.Id).IsEmpty);
+    });
+
+    [Fact]
+    public void The_worksheet_asks_for_the_variant_and_knows_the_tools() => With((_, library) =>
+    {
+        var notes = new OwnNotes();
+        var workspace = new WorkspaceViewModel(notes);
+        workspace.Reset(library);
+        workspace.Choose(new CarChoice("E87"));
+        workspace.Open(library.Find("REP-JOB-A")!);
+        workspace.IsOnSheet = true;
+        var sheet = workspace.Sheet;
+        Until(() => sheet.HasChoices && workspace.Main.HasLinks);
+        Assert.True(sheet.HasJobs && sheet.Date.Length > 0);
+        Assert.Null(sheet.Choices.Single().Taken);
+        string Text() => new System.Windows.Documents.TextRange(sheet.Page!.ContentStart, sheet.Page.ContentEnd).Text;
+        Assert.DoesNotContain("one", Text().Split('\n', '\r'));
+        sheet.Choices.Single().Taken = sheet.Choices.Single().Variants.Single(v => v.Document.Key == "AZD-ONE");
+        Until(() => sheet.Choices.Single().Taken != null);
+        Assert.Contains("one", Text().Split('\n', '\r'));
+
+        // Marked on the page of the tool, it is known everywhere
+        int count = SheetTools();
+        Assert.Equal(Localization.Loc.T("Tools.Count", count), sheet.ToolText);
+        workspace.Open(library.Find("SWZ-TOOL")!);
+        Assert.False(workspace.CanBeOnSheet);
+        Assert.True(workspace.Main.IsTool);
+        workspace.Main.HasTool = true;
+        Assert.Equal(Localization.Loc.T("Tools.All", count), sheet.ToolText);
+        workspace.Main.BackCommand.Execute(null);
+        Until(() => workspace.Main.HasLinks);
+        Assert.Contains(workspace.Main.Links.SelectMany(g => g.Links), l => l.IsMine);
+        notes.Have("SWZ-TOOL", false);
+        Assert.DoesNotContain(workspace.Main.Links.SelectMany(g => g.Links), l => l.IsMine);
+
+        Assert.NotNull(sheet.ForPrint(withPages: false));
+        sheet.Confirm = _ => true;
+        sheet.ClearCommand.Execute(null);
+        Assert.True(sheet.HasNoJobs && sheet.Page == null && sheet.ForPrint(false) == null);
+
+        int SheetTools() => sheet.ForPrint(false)!.Contents.Tools.Count;
+    });
+
     static IEnumerable<Document> Leaves(IEnumerable<TreeNode> nodes) => nodes.SelectMany(n => n.Document is { } document ? [document] : Leaves(n.Children));
 
     [Fact]

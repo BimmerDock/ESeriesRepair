@@ -48,6 +48,8 @@
                             Command="{Binding DataContext.CarsCommand, RelativeSource={RelativeSource AncestorType=Window}}"/>
                     <TextBlock FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Text="{Binding CarTitle, Mode=OneWay}"/>
                 </DockPanel>
+                <TextBlock FontSize="12" Text="{Binding CarDetail, Mode=OneWay}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                           Visibility="{Binding HasOwnCar, Converter={StaticResource BoolToVisibility}}"/>
                 <Grid Margin="0,8,0,0" Visibility="{Binding HasCar, Converter={StaticResource BoolToVisibility}}">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition/>
@@ -68,6 +70,33 @@
                 </Grid>
                 <TextBlock Style="{StaticResource SecondaryTextStyle}" FontSize="12" Margin="2,6,0,0" Text="{Binding CarHint, Mode=OneWay}"
                            Visibility="{Binding HasCarHint, Converter={StaticResource BoolToVisibility}}"/>
+                <TextBlock FontSize="12" Margin="2,6,0,0" Visibility="{Binding CanEditCar, Converter={StaticResource BoolToVisibility}}">
+                    <Hyperlink Command="{Binding EditCarCommand}"><Run Text="{Binding EditCarText, Mode=OneWay}"/></Hyperlink>
+                </TextBlock>
+                <!-- A car of one's own: only its name is needed -->
+                <Border Style="{StaticResource InfoBarStyle}" Margin="0,8,0,0" Visibility="{Binding IsEditingCar, Converter={StaticResource BoolToVisibility}}">
+                    <StackPanel>
+                        <TextBlock FontSize="12" Text="{l:T OwnCar.Name}" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                        <TextBox x:Name="CarNameBox" Margin="0,2,0,8" MaxLength="40" Text="{Binding CarName, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{l:T OwnCar.Name}"
+                                 IsVisibleChanged="OnCarNameShown">
+                            <TextBox.InputBindings>
+                                <KeyBinding Key="Enter" Command="{Binding SaveCarCommand}"/>
+                            </TextBox.InputBindings>
+                        </TextBox>
+                        <TextBlock FontSize="12" Text="{l:T OwnCar.Plate}" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                        <TextBox Margin="0,2,0,8" MaxLength="20" Text="{Binding CarPlate, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{l:T OwnCar.Plate}">
+                            <TextBox.InputBindings>
+                                <KeyBinding Key="Enter" Command="{Binding SaveCarCommand}"/>
+                            </TextBox.InputBindings>
+                        </TextBox>
+                        <TextBlock Style="{StaticResource SecondaryTextStyle}" FontSize="12" Margin="0,0,0,8" Text="{l:T OwnCar.Text}"/>
+                        <WrapPanel>
+                            <Button Style="{DynamicResource AccentButtonStyle}" Margin="0,0,8,0" Content="{l:T Common.Save}" Command="{Binding SaveCarCommand}"/>
+                            <Button Margin="0,0,8,0" Content="{l:T Common.Cancel}" Command="{Binding CancelCarCommand}"/>
+                            <Button Content="{l:T OwnCar.Remove}" Command="{Binding RemoveCarCommand}" Visibility="{Binding HasOwnCar, Converter={StaticResource BoolToVisibility}}"/>
+                        </WrapPanel>
+                    </StackPanel>
+                </Border>
                 <Grid Margin="0,12,0,0">
                     <TextBox x:Name="SearchBox" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{l:T Search.Hint}" ToolTip="{l:T Search.Hint}">
                         <TextBox.InputBindings>
@@ -201,9 +230,14 @@
                             <TextBlock Style="{StaticResource GlyphStyle}" Text="&#xE749;"/>
                         </Button>
                         <ContentControl DockPanel.Dock="Right" Focusable="False" Content="{Binding Main}" ContentTemplate="{StaticResource OwnButtons}"/>
-                        <CheckBox DockPanel.Dock="Right" MinWidth="0" Margin="12,0,8,0" Content="{l:T Points.Show}" ToolTip="{l:T Points.Show.Hint}" IsChecked="{Binding Main.IsTicking}"
-                                  Visibility="{Binding Main.HasPoints, Converter={StaticResource BoolToVisibility}}"/>
-                        <CheckBox DockPanel.Dock="Right" Content="{l:T Car.ShowOthers}" IsChecked="{Binding Main.ShowOthers}"/>
+                        <!-- In two lines when the page beside it takes the room -->
+                        <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center">
+                            <CheckBox MinWidth="0" Margin="0,0,12,0" Content="{l:T Car.ShowOthers}" IsChecked="{Binding Main.ShowOthers}"/>
+                            <CheckBox MinWidth="0" Margin="0,0,12,0" Content="{l:T Sheet.On}" ToolTip="{l:T Sheet.On.Hint}" IsChecked="{Binding IsOnSheet}"
+                                      Visibility="{Binding CanBeOnSheet, Converter={StaticResource BoolToVisibility}}"/>
+                            <CheckBox MinWidth="0" Margin="0,0,8,0" Content="{l:T Points.Show}" ToolTip="{l:T Points.Show.Hint}" IsChecked="{Binding Main.IsTicking}"
+                                      Visibility="{Binding Main.HasPoints, Converter={StaticResource BoolToVisibility}}"/>
+                        </WrapPanel>
                         <TextBlock Margin="8,0" VerticalAlignment="Center" FontSize="12" Text="{Binding Main.Info, Mode=OneWay}" TextTrimming="CharacterEllipsis"
                                    Foreground="{DynamicResource TextFillColorTertiaryBrush}"/>
                     </DockPanel>

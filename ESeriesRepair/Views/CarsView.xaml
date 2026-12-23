@@ -90,6 +90,16 @@
             </DockPanel>
             <ContentControl Style="{StaticResource VinStyle}" Content="{Binding Vin}" Margin="0,10,0,0" MaxWidth="520" HorizontalAlignment="Left"
                             Visibility="{Binding HasVin, Converter={StaticResource BoolToVisibility}}"/>
+            <StackPanel Visibility="{Binding HasOwn, Converter={StaticResource BoolToVisibility}}">
+                <TextBlock Style="{StaticResource SectionTitleStyle}" Margin="0,14,0,6" Text="{l:T Cars.Own}"/>
+                <ItemsControl Focusable="False" ItemsSource="{Binding Own}" ItemTemplate="{StaticResource RecentTemplate}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel/>
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                </ItemsControl>
+            </StackPanel>
             <StackPanel Visibility="{Binding HasRecent, Converter={StaticResource BoolToVisibility}}">
                 <TextBlock Style="{StaticResource SectionTitleStyle}" Margin="0,14,0,6" Text="{l:T Cars.Recent}"/>
                 <ItemsControl Focusable="False" ItemsSource="{Binding Recent}" ItemTemplate="{StaticResource RecentTemplate}">

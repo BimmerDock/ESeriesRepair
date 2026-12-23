@@ -24,7 +24,7 @@ public sealed class PrintViewModel : ObservableObject
 {
     const int MostCopies = 99;
 
-    readonly PrintedJob job;
+    readonly Printed printed;
     IReadOnlyList<PrinterInfo> printers = [];
     IReadOnlyList<Paper> papers = [Paper.A4];
     IReadOnlyList<PreviewPage> pages = [];
@@ -35,9 +35,9 @@ public sealed class PrintViewModel : ObservableObject
     string? message;
     double zoom = 0.9;
 
-    public PrintViewModel(PrintedJob job)
+    public PrintViewModel(Printed printed)
     {
-        this.job = job;
+        this.printed = printed;
         PrintCommand = new RelayCommand(Print, () => CanPrint);
         ZoomInCommand = new RelayCommand(() => Zoom *= 1.2);
         ZoomOutCommand = new RelayCommand(() => Zoom /= 1.2);
@@ -47,7 +47,7 @@ public sealed class PrintViewModel : ObservableObject
     /// <summary>The job is with the printer: the window can close.</summary>
     public event Action? Printed;
 
-    public string Title => Printer.TitleOf(job);
+    public string Title => printed.Title;
 
     public RelayCommand PrintCommand { get; }
 
@@ -152,7 +152,7 @@ public sealed class PrintViewModel : ObservableObject
 
     void LayOut()
     {
-        var paginator = Printer.Paginate(job, new Size(paper.Width, paper.Height));
+        var paginator = Printer.Paginate(printed, new Size(paper.Width, paper.Height));
         paginator.ComputePageCount();
         Pages = Enumerable.Range(0, paginator.PageCount).Select(i => new PreviewPage(paginator, i)).ToList();
         OnPropertyChanged(nameof(SheetWidth));
@@ -216,7 +216,7 @@ public sealed class PrintViewModel : ObservableObject
             if (canDuplex)
                 ticket.Duplexing = isDuplex ? Duplexing.TwoSidedLongEdge : Duplexing.OneSided;
             // Laid out again: the pages of the preview are on the screen
-            var all = Printer.Paginate(job, new Size(paper.Width, paper.Height));
+            var all = Printer.Paginate(printed, new Size(paper.Width, paper.Height));
             all.ComputePageCount();
             queue.CurrentJobSettings.Description = $"{Loc.T("App.Name")} {Title}";
             bool isCancelled = false;

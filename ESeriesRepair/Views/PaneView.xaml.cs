@@ -28,8 +28,9 @@ public partial class PaneView : UserControl
     /// <summary>The box is only there after the next layout.</summary>
     void OnWriting() => Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
     {
-        OwnBox.Focus();
-        OwnBox.CaretIndex = OwnBox.Text.Length;
+        var box = DataContext is PaneViewModel { IsForOwnCar: true } ? CarBox : OwnBox;
+        box.Focus();
+        box.CaretIndex = box.Text.Length;
     });
 
     /// <summary>The row that the reader was sent to can be far down.</summary>

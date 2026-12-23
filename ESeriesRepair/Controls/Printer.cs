@@ -18,16 +18,16 @@ static class Printer
     /// <summary>Taller ones would not fit on a sheet of A4 or Letter, and be cut off.</summary>
     public const double TallestPicture = 880;
 
-    internal static DocumentPaginator Paginate(PrintedJob job, Size paper)
+    internal static DocumentPaginator Paginate(Printed printed, Size paper)
     {
-        var document = Build(job);
+        var document = printed.Build();
         document.MinPageWidth = 0;
         document.PageWidth = paper.Width;
         document.PageHeight = paper.Height;
         document.PagePadding = new Thickness(Margin, Margin, Margin, Margin + 16);
         document.ColumnWidth = double.PositiveInfinity;
         FixColumns(document.Blocks, paper.Width - 2 * Margin);
-        return new WithFooter(((IDocumentPaginatorSource)document).DocumentPaginator, paper, string.Join("  ·  ", new[] { TitleOf(job), job.Car, job.Document.Key, job.Document.Date }.Where(t => t.Length > 0)));
+        return new WithFooter(((IDocumentPaginatorSource)document).DocumentPaginator, paper, printed.Footer);
     }
 
     /// <summary>
@@ -73,24 +73,29 @@ static class Printer
         static double Sides(Thickness thickness) => (double.IsNaN(thickness.Left) ? 0 : thickness.Left) + (double.IsNaN(thickness.Right) ? 0 : thickness.Right);
     }
 
-    internal static string TitleOf(PrintedJob job) => $"{Labels.Number(job.Document.Number)} {job.Document.Title}".Trim();
-
-    internal static FlowDocument Build(PrintedJob job)
+    /// <summary>An empty document for dark on white.</summary>
+    internal static FlowDocument Paper()
     {
         var document = PageBuilder.Empty();
         document.FontSize = 12.5;
         UsePaperColours(document.Resources);
+        return document;
+    }
+
+    internal static FlowDocument Build(PrintedJob job)
+    {
+        var document = Paper();
         document.Blocks.Add(Small($"{job.Car}  ·  {Labels.Kind(job.Document.Kind)}"));
         Add(job.Page, null);
 
         if (job.Tools.Count > 0)
         {
-            Title("Links.SpecialTool");
+            document.Blocks.Add(Title("Links.SpecialTool"));
             foreach (var tool in job.Tools)
                 document.Blocks.Add(new Paragraph(new Run(PageBuilder.Describe(tool with { Number = Labels.Number(tool.Number) }))) { Margin = new Thickness(0, 0, 0, 3) });
         }
         if (job.Torques.Count > 0)
-            Title("Links.Torque");
+            document.Blocks.Add(Title("Links.Torque"));
         foreach (var torque in job.Torques)
         {
             foreach (var choice in torque.Choices.Where(c => c.Note != null))
@@ -100,7 +105,7 @@ static class Printer
                 Add(torque.Loaded, row => torque.Choices.Any(c => c.Names(row)));
         }
         if (job.Data.Count + job.Undecided.Count > 0)
-            Title("Links.TechnicalData");
+            document.Blocks.Add(Title("Links.TechnicalData"));
         foreach (var (text, variants) in job.Undecided)
             document.Blocks.Add(Check(Loc.T("Print.Variants", text, string.Join(", ", PageBuilder.Names(variants).Select(n => n.Name)))));
         foreach (var (_, page) in job.Data)
@@ -109,22 +114,22 @@ static class Printer
 
         void Add(LoadedPage page, Predicate<TorqueRow>? wanted) =>
             document.Blocks.AddRange(new PageBuilder(page.Context(_ => { }, _ => { }, _ => { }, () => { }, wanted) with { IsPrint = true }).Content(page.Page));
-
-        void Title(string key) => document.Blocks.Add(new Paragraph(new Run(Loc.T(key)))
-        {
-            FontSize = 18,
-            FontWeight = FontWeights.SemiBold,
-            Margin = new Thickness(0, 20, 0, 8),
-            Padding = new Thickness(0, 8, 0, 0),
-            BorderBrush = Brushes.Gray,
-            BorderThickness = new Thickness(0, 1, 0, 0),
-            KeepWithNext = true,
-        });
     }
+
+    internal static Paragraph Title(string key) => new(new Run(Loc.T(key)))
+    {
+        FontSize = 18,
+        FontWeight = FontWeights.SemiBold,
+        Margin = new Thickness(0, 20, 0, 8),
+        Padding = new Thickness(0, 8, 0, 0),
+        BorderBrush = Brushes.Gray,
+        BorderThickness = new Thickness(0, 1, 0, 0),
+        KeepWithNext = true,
+    };
 
     static Paragraph Small(string text) => new(new Run(text)) { FontSize = 11, Foreground = Brushes.DimGray, Margin = new Thickness(0, 0, 0, 8) };
 
-    static Paragraph Check(string text) => new(new Run(text))
+    internal static Paragraph Check(string text) => new(new Run(text))
     {
         FontWeight = FontWeights.SemiBold,
         BorderBrush = Brushes.Black,

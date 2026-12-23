@@ -18,7 +18,8 @@ public sealed record TargetItem(Document Document, string Name);
 /// <summary>The torques, data or tools of a job, to open them without looking for the step.</summary>
 public sealed record LinkGroup(string Title, IReadOnlyList<LinkItem> Links);
 
-public sealed record LinkItem(string Text, string ToolTip, IReadOnlyList<Document> Targets);
+/// <param name="IsMine">A special tool that the reader has.</param>
+public sealed record LinkItem(string Text, string ToolTip, IReadOnlyList<Document> Targets, bool IsMine = false);
 
 /// <summary>A document on the screen: the job in the middle, or what it refers to on the right.</summary>
 public sealed class PaneViewModel : ObservableObject
@@ -27,6 +28,7 @@ public sealed class PaneViewModel : ObservableObject
     readonly Func<VehicleFilter> vehicle;
     readonly Action<FollowedLink> follow;
     readonly OwnNotes notes;
+    readonly Func<OwnCar?> own;
     RepairLibrary? library;
     FollowedLink? open;
     FlowDocument? page;
@@ -34,21 +36,32 @@ public sealed class PaneViewModel : ObservableObject
     string? note;
     IReadOnlyList<TargetItem> targets = [];
     IReadOnlyList<LinkGroup> links = [];
+
+    /// <summary>What <see cref="Links"/> was made from.</summary>
+    (IReadOnlyList<Text> Found, ILookup<string, Document> Targets)? linked;
     IReadOnlyDictionary<object, string> points = new Dictionary<object, string>();
     bool showOthers, isFilling, isWriting;
     int loading;
 
     /// <param name="follow">What to do with a link of the page.</param>
-    public PaneViewModel(Func<VehicleFilter> vehicle, Action<FollowedLink> follow, OwnNotes notes)
+    /// <param name="own">Null, or gives null: the ticks and notes are for every car of the type.</param>
+    public PaneViewModel(Func<VehicleFilter> vehicle, Action<FollowedLink> follow, OwnNotes notes, Func<OwnCar?>? own = null)
     {
+        this.own = own ?? (() => null);
         this.vehicle = vehicle;
         this.follow = follow;
         this.notes = notes;
-        notes.Changed += ToldOwn;
+        notes.Changed += () =>
+        {
+            ToldOwn();
+            // Only a tool that was marked makes a difference there
+            if (linked != null && links.SelectMany(g => g.Links).Any(l => l.IsMine != IsMine(l.Targets)))
+                Links = GroupsOf(linked.Value.Found, linked.Value.Targets);
+        };
         WriteCommand = new RelayCommand(() =>
         {
-            isWriting = !isWriting || OwnText.Length > 0;
-            OnPropertyChanged(nameof(HasOwnText));
+            isWriting = !isWriting || (IsForOwnCar ? CarText : OwnText).Length > 0;
+            ToldOwn();
             if (isWriting)
                 Writing?.Invoke();
         });
@@ -88,7 +101,7 @@ public sealed class PaneViewModel : ObservableObject
     // ---- What the reader added -----------------------------------------------------------------------------------
 
     /// <summary>The ticks are for one car: the same job can be under way on another.</summary>
-    string Car => vehicle().Chassis.FirstOrDefault() ?? "";
+    string Car => own()?.Id ?? vehicle().Chassis.FirstOrDefault() ?? "";
 
     public bool IsStarred
     {
@@ -113,8 +126,43 @@ public sealed class PaneViewModel : ObservableObject
         }
     }
 
-    /// <summary>There is a note, or one is about to be written.</summary>
-    public bool HasOwnText => IsOpen && (isWriting || OwnText.Length > 0);
+    /// <summary>The note for the own car alone; <see cref="OwnText"/> is there for all.</summary>
+    public string CarText
+    {
+        get => IsForOwnCar && Document is { } document ? notes.TextFor(document.Key, Car) : "";
+        set
+        {
+            if (Document is not { } document || !IsForOwnCar || value == CarText)
+                return;
+            isWriting = true;
+            notes.Write(document.Key, Car, value);
+        }
+    }
+
+    public bool IsForOwnCar => own() != null;
+
+    /// <summary>There is a note, or one is about to be written. With an own car, new ones are for it.</summary>
+    public bool HasOwnText => IsOpen && (isWriting && !IsForOwnCar || OwnText.Length > 0);
+
+    public bool HasCarText => IsOpen && IsForOwnCar && (isWriting || CarText.Length > 0);
+
+    public string CarTextTitle => own() is { } mine ? Loc.T("Own.ForCar", mine.Name) : "";
+
+    /// <summary>The page is about a special tool.</summary>
+    public bool IsTool => Document?.Kind == DocumentKind.SpecialTool;
+
+    /// <summary>The reader has this tool.</summary>
+    public bool HasTool
+    {
+        get => Document is { } document && notes.Tools.Contains(document.Key);
+        set
+        {
+            if (Document is { } document && value != HasTool)
+                notes.Have(document.Key, value);
+        }
+    }
+
+    bool IsMine(IReadOnlyList<Document> tools) => tools.All(t => t.Kind == DocumentKind.SpecialTool && notes.Tools.Contains(t.Key));
 
     int Done => Document is { } document && notes.Job(document.Key, Car) is { } job ? points.Values.Count(job.Done.Contains) : 0;
 
@@ -146,7 +194,7 @@ public sealed class PaneViewModel : ObservableObject
 
     void ToldOwn()
     {
-        foreach (string name in new[] { nameof(IsStarred), nameof(OwnText), nameof(HasOwnText), nameof(HasPoints), nameof(IsTicking), nameof(IsStarted), nameof(DoneText) })
+        foreach (string name in new[] { nameof(IsStarred), nameof(OwnText), nameof(HasOwnText), nameof(CarText), nameof(HasCarText), nameof(CarTextTitle), nameof(IsForOwnCar), nameof(IsTool), nameof(HasTool), nameof(HasPoints), nameof(IsTicking), nameof(IsStarted), nameof(DoneText) })
             OnPropertyChanged(name);
     }
 
@@ -279,6 +327,7 @@ public sealed class PaneViewModel : ObservableObject
         Page = null;
         Enlarged = null;
         Note = null;
+        linked = null;
         Links = [];
         Targets = [];
         points = new Dictionary<object, string>();
@@ -342,7 +391,8 @@ public sealed class PaneViewModel : ObservableObject
             ToldOwn();
             var builder = new PageBuilder(loaded.Context(follow, p => Enlarged = p, Play, () => ShowOthers = true, torque == null ? null : torque.Names) with { Points = MarksOf(link.Target, Car) });
             Page = builder.Build(loaded.Page);
-            Links = link.Target.Kind == DocumentKind.Repair ? GroupsOf(found, loaded.Links) : [];
+            linked = link.Target.Kind == DocumentKind.Repair ? (found, loaded.Links) : null;
+            Links = linked == null ? [] : GroupsOf(found, loaded.Links);
             Shown?.Invoke(builder.FirstWanted);
         }
         catch (Exception ex)
@@ -354,7 +404,7 @@ public sealed class PaneViewModel : ObservableObject
         }
     }
 
-    static List<LinkGroup> GroupsOf(IReadOnlyList<Text> found, ILookup<string, Document> targets)
+    List<LinkGroup> GroupsOf(IReadOnlyList<Text> found, ILookup<string, Document> targets)
     {
         var groups = new List<LinkGroup>();
         var all = found.Select(t => (Text: t.Value.Trim(), Targets: (IReadOnlyList<Document>)targets[t.Link!].ToList())).Where(l => l.Text.Length > 0 && l.Targets.Count > 0).ToList();
@@ -363,7 +413,7 @@ public sealed class PaneViewModel : ObservableObject
             var links = all.Where(l => l.Targets[0].Kind == kind)
                 .DistinctBy(l => (l.Text.Replace('\u00A0', ' '), string.Join(' ', l.Targets.Select(t => t.Id))))
                 .Select(l => new LinkItem(kind == DocumentKind.SpecialTool && l.Targets.Count == 1 ? $"{l.Text} {l.Targets[0].Title}" : l.Text,
-                    string.Join('\n', PageBuilder.Names(l.Targets).Select(n => n.Name)), l.Targets)).ToList();
+                    string.Join('\n', PageBuilder.Names(l.Targets).Select(n => n.Name)), l.Targets, IsMine(l.Targets))).ToList();
             if (links.Count > 0)
                 groups.Add(new LinkGroup(Loc.T($"Links.{kind}"), links));
         }

@@ -59,6 +59,12 @@ public partial class WorkspaceView : UserControl
         SearchBox.SelectAll();
     });
 
+    void OnCarNameShown(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        if (e.NewValue is true)
+            Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Input, () => CarNameBox.Focus());
+    }
+
     /// <summary>Asks what to print, when there is a choice.</summary>
     void OnPrint(object sender, RoutedEventArgs e)
     {

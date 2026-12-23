@@ -16,7 +16,7 @@ public partial class PrintWindow : Window
         Loaded += async (_, _) => await model.FindPrintersAsync();
     }
 
-    public static void Show(PrintedJob job) => new PrintWindow(new PrintViewModel(job)) { Owner = Application.Current.MainWindow }.ShowDialog();
+    public static void Show(Printed printed) => new PrintWindow(new PrintViewModel(printed)) { Owner = Application.Current.MainWindow }.ShowDialog();
 
     protected override void OnPreviewMouseWheel(MouseWheelEventArgs e)
     {

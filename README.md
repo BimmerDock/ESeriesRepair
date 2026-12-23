@@ -41,6 +41,10 @@ The old BMW TIS no longer runs well on a modern PC, and ISTA is large and slow w
 - **Search in Hungarian**: with the Hungarian interface, the search understands about 600 workshop words, also without accents.
 - **Tick off the steps** of a job or an inspection sheet; the app remembers how far you are. It can be turned off, and a print always has the empty
   boxes of BMW.
+- **Your own cars**: give your car a name, and a licence plate if you like. Its ticks, notes and worksheet are kept apart from others of the same type.
+- **Worksheet**: collect several jobs and see all their tools, torques and data together, each once. It is printed with plate, mileage and remarks, and
+  with the jobs themselves if you want.
+- **Tools that you have**: mark your special tools, and every job and the worksheet show which ones are missing.
 - **Bookmarks and notes of your own** on any page. They are not in the library, so a new import leaves them alone, and they can be taken to
   another PC.
 - **Values beside the job**: click a torque, a value or a tool in the text and it opens on the right, with the row that is meant
@@ -81,7 +85,7 @@ Export library* (to a USB stick, for example), and *Import library* on the other
 | Key | |
 |---|---|
 | Ctrl+K | search |
-| Ctrl+P | print the job with its values |
+| Ctrl+P | print the job with its values, or the worksheet |
 | Alt+Left | back |
 | Esc | close the picture, the panel on the right, the search |
 | F1 | help |

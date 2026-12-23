@@ -9,6 +9,9 @@ namespace ESeriesRepair.ViewModels;
 /// <summary>A car on the start page.</summary>
 public sealed record CarCard(CarChoice Car, string Title, string Subtitle, ImageSource? Picture)
 {
+    /// <summary>Null: any car of the type.</summary>
+    public OwnCar? Own { get; init; }
+
     public bool HasNoPicture => Picture == null;
 
     // Screen readers read the card by this name
@@ -25,17 +28,19 @@ public sealed record CarSeries(string Title, IReadOnlyList<CarCard> Cars, ImageS
 public sealed class CarsViewModel : ObservableObject
 {
     readonly Action<CarChoice?> choose;
+    readonly OwnNotes notes;
     readonly Func<IReadOnlyDictionary<string, ImageSource>> readPictures;
     IReadOnlyDictionary<string, ImageSource> pictures = new Dictionary<string, ImageSource>();
     RepairLibrary? library;
     string number = "";
     VinResult? vin;
 
-    public CarsViewModel(Action<CarChoice?> choose, Func<IReadOnlyDictionary<string, ImageSource>>? readPictures = null)
+    public CarsViewModel(Action<CarChoice?> choose, Func<IReadOnlyDictionary<string, ImageSource>>? readPictures = null, Action<OwnCar>? chooseOwn = null, OwnNotes? notes = null)
     {
+        this.notes = notes ?? OwnNotes.Current;
         this.choose = choose;
         this.readPictures = readPictures ?? (() => CarPictures.Read(CarPictures.LibraryPath));
-        ChooseCommand = new RelayCommand(p => { if (p is CarCard card) choose(card.Car); });
+        ChooseCommand = new RelayCommand(p => { if (p is CarCard { Own: { } own }) chooseOwn?.Invoke(own); else if (p is CarCard card) choose(card.Car); });
         AllCommand = new RelayCommand(() => choose(null));
         TakeVinCommand = new RelayCommand(() =>
         {
@@ -56,6 +61,11 @@ public sealed class CarsViewModel : ObservableObject
     public IReadOnlyList<CarSeries> Series { get; private set; } = [];
 
     public IReadOnlyList<CarCard> Recent { get; private set; } = [];
+
+    /// <summary>Those that the reader gave a name to.</summary>
+    public IReadOnlyList<CarCard> Own { get; private set; } = [];
+
+    public bool HasOwn => Own.Count > 0;
 
     public bool HasRecent => Recent.Count > 0;
 
@@ -102,6 +112,10 @@ public sealed class CarsViewModel : ObservableObject
                 g.OrderByDescending(c => c.Value.Item1).Select(c => pictures.GetValueOrDefault(c.Key)).FirstOrDefault(p => p != null))).ToList();
         Recent = AppSettings.Current.RecentCars.Where(c => c.Chassis != null && chassis.ContainsKey(c.Chassis))
             .Select(c => new CarCard(c, c.Chassis, c == new CarChoice(c.Chassis) ? Labels.Series(c.Chassis) : Labels.Car(c)[(c.Chassis.Length + 3)..], pictures.GetValueOrDefault(c.Chassis))).ToList();
+        Own = notes.Cars.Where(c => chassis.ContainsKey(c.Car.Chassis))
+            .Select(c => new CarCard(c.Car, c.Name, string.Join(" · ", new[] { c.Plate, Labels.Car(c.Car) }.Where(t => t.Length > 0)), pictures.GetValueOrDefault(c.Car.Chassis)) { Own = c }).ToList();
+        OnPropertyChanged(nameof(Own));
+        OnPropertyChanged(nameof(HasOwn));
         OnPropertyChanged(nameof(Series));
         OnPropertyChanged(nameof(Recent));
         OnPropertyChanged(nameof(HasRecent));

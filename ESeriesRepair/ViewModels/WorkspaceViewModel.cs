@@ -28,7 +28,7 @@ enum Browse
 }
 
 /// <summary>The car, the tree of its documents, the search, the job in the middle and what it refers to on the right.</summary>
-public sealed class WorkspaceViewModel : ObservableObject
+public sealed partial class WorkspaceViewModel : ObservableObject
 {
     const int MostHits = 200, MostSymptoms = 4;
 
@@ -38,6 +38,9 @@ public sealed class WorkspaceViewModel : ObservableObject
 
     /// <summary>What was opened beside the job, the last one at the end: of several variants, the reader meant that one.</summary>
     readonly List<int> chosen = [];
+
+    /// <summary>Their keys.</summary>
+    readonly Dictionary<int, string> openedKeys = [];
 
     RepairLibrary? library;
     IReadOnlyList<Symptom> symptoms = [];
@@ -61,10 +64,19 @@ public sealed class WorkspaceViewModel : ObservableObject
     {
         this.notes = notes ?? OwnNotes.Current;
         kind = allKinds[0];
-        Main = new PaneViewModel(() => Vehicle, Follow, this.notes);
-        Side = new PaneViewModel(() => Vehicle, Follow, this.notes);
+        Main = new PaneViewModel(() => Vehicle, Follow, this.notes, () => own);
+        Side = new PaneViewModel(() => Vehicle, Follow, this.notes, () => own);
+        Sheet = new WorksheetViewModel(this.notes);
+        // A job, tool or value of the sheet is read in the workspace
+        Sheet.Opened += Open;
+        EditCarCommand = new RelayCommand(EditCar);
+        SaveCarCommand = new RelayCommand(SaveCar, () => carName.Trim().Length > 0);
+        CancelCarCommand = new RelayCommand(() => IsEditingCar = false);
+        RemoveCarCommand = new RelayCommand(RemoveCar);
         this.notes.Changed += () =>
         {
+            OnOwnChanged();
+            ToldSheet();
             if (IsOwn)
                 _ = FillAsync();
         };
@@ -79,6 +91,7 @@ public sealed class WorkspaceViewModel : ObservableObject
             Side.Close();
             chosen.Clear();
             OnPropertyChanged(nameof(Hit));
+            ToldSheet();
         };
         Side.PropertyChanged += (_, e) =>
         {
@@ -86,6 +99,7 @@ public sealed class WorkspaceViewModel : ObservableObject
                 return;
             chosen.Remove(beside.Id);
             chosen.Add(beside.Id);
+            openedKeys[beside.Id] = beside.Key;
         };
         PrintCommand = new AsyncRelayCommand(() => PrintAsync(withValues: true), () => Main.IsOpen);
         PrintPageCommand = new AsyncRelayCommand(() => PrintAsync(withValues: false), () => Main.IsOpen);
@@ -130,7 +144,7 @@ public sealed class WorkspaceViewModel : ObservableObject
 
     public bool HasCar => car != null;
 
-    public string CarTitle => car == null ? Loc.T("Car.All") : $"{car.Chassis}  {Labels.Series(car.Chassis)}".TrimEnd();
+    public string CarTitle => own?.Name ?? (car == null ? Loc.T("Car.All") : $"{car.Chassis}  {Labels.Series(car.Chassis)}".TrimEnd());
 
     /// <summary>Which details would leave fewer variants.</summary>
     public string CarHint => car == null ? Loc.T("Car.All.Hint") : Labels.Missing(car) is { Length: > 0 } missing ? Loc.T("Car.Missing", missing) : "";
@@ -168,19 +182,30 @@ public sealed class WorkspaceViewModel : ObservableObject
         if (value == null || isFilling || car is not { } before || change(before) is var after && after == before)
             return;
         car = after;
-        AppSettings.Current.Remember(after, before);
+        if (own != null)
+        {
+            own = own with { Car = after };
+            notes.Save(own);
+        }
+        else
+            AppSettings.Current.Remember(after, before);
         OnCarChanged();
     }
 
     /// <summary>Another car, from the start page or a chassis number.</summary>
-    public void Choose(CarChoice? choice)
+    public void Choose(CarChoice? choice) => Choose(choice, null);
+
+    public void Choose(OwnCar mine) => Choose(mine.Car, mine);
+
+    void Choose(CarChoice? choice, OwnCar? mine)
     {
         if (library == null)
             return;
         bool isOther = car?.Chassis != choice?.Chassis;
-        car = choice;
+        (car, own) = (choice, mine);
+        IsEditingCar = false;
         FillCarLists();
-        if (choice != null)
+        if (choice != null && mine == null)
             AppSettings.Current.Remember(choice, null);
         if (isOther)
         {
@@ -218,10 +243,17 @@ public sealed class WorkspaceViewModel : ObservableObject
         isFilling = false;
     }
 
+    void ToldCar()
+    {
+        foreach (string name in new[] { nameof(Car), nameof(HasCar), nameof(CarTitle), nameof(CarDetail), nameof(HasOwnCar), nameof(CanEditCar), nameof(EditCarText), nameof(CarHint), nameof(HasCarHint), nameof(Engine), nameof(Month), nameof(Steering) })
+            OnPropertyChanged(name);
+    }
+
     void OnCarChanged()
     {
-        foreach (string name in new[] { nameof(Car), nameof(HasCar), nameof(CarTitle), nameof(CarHint), nameof(HasCarHint), nameof(Engine), nameof(Month), nameof(Steering) })
-            OnPropertyChanged(name);
+        ToldCar();
+        Sheet.Show(library, CarKey, Vehicle, CarText);
+        ToldSheet();
         _ = FillAsync();
         _ = SearchAsync();
         Main.Refresh();
@@ -378,7 +410,7 @@ public sealed class WorkspaceViewModel : ObservableObject
             CountText = "";
             return;
         }
-        var (vehicle, wanted, by, carName) = (Vehicle, kind.Kind, browse, car?.Chassis ?? "");
+        var (vehicle, wanted, by, carName) = (Vehicle, kind.Kind, browse, CarKey);
         // The lists of the notes belong to this thread
         var own = by == Browse.Own ? OwnTree.Read(notes, carName) : null;
         try
@@ -472,7 +504,7 @@ public sealed class WorkspaceViewModel : ObservableObject
     {
         if (library is not { } source || Main.Document is not { } document)
             return null;
-        var (vehicle, others, opened, carText) = (Vehicle, Main.ShowOthers, chosen.ToList(), Labels.Car(car));
+        var (vehicle, others, opened, carText) = (Vehicle, Main.ShowOthers, chosen.ToList(), CarText);
         return Task.Run(() => PrintedJob.Read(source, document, vehicle, others, withValues && document.Kind == DocumentKind.Repair, opened, carText));
     }
 
@@ -508,7 +540,9 @@ public sealed class WorkspaceViewModel : ObservableObject
         groups = library?.Groups ?? new Dictionary<string, string>();
         symptoms = library?.Symptoms ?? [];
         symptomDocuments = null;
-        car = null;
+        (car, own) = (null, null);
+        openedKeys.Clear();
+        IsEditingCar = false;
         expanded.Clear();
         // What is noticed comes first in the tree, and is what most look for
         if (symptoms.Count > 0)
@@ -532,8 +566,8 @@ public sealed class WorkspaceViewModel : ObservableObject
     {
         foreach (var item in allKinds.Cast<ChoiceItem>().Concat(engines).Concat(months).Concat(Steerings))
             item.RefreshLanguage();
-        OnPropertyChanged(nameof(CarTitle));
-        OnPropertyChanged(nameof(CarHint));
+        ToldCar();
+        Sheet.Show(library, CarKey, Vehicle, CarText);
         OnPropertyChanged(nameof(HitsText));
         _ = FillAsync();
         _ = SearchAsync();

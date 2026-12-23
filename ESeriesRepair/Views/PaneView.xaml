@@ -23,7 +23,11 @@
                                         <DataTemplate>
                                             <Button Style="{StaticResource ChipStyle}" ToolTip="{Binding ToolTip}" AutomationProperties.Name="{Binding Text}"
                                                     Command="{Binding DataContext.FollowCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
-                                                <TextBlock FontSize="12" MaxWidth="260" TextTrimming="CharacterEllipsis" Text="{Binding Text}"/>
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock Style="{StaticResource GlyphStyle}" FontSize="11" Margin="0,0,5,0" Text="&#xE73E;" ToolTip="{l:T Tools.Mine.Hint}" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
+                                                               Visibility="{Binding IsMine, Converter={StaticResource BoolToVisibility}}"/>
+                                                    <TextBlock FontSize="12" MaxWidth="260" TextTrimming="CharacterEllipsis" Text="{Binding Text}"/>
+                                                </StackPanel>
                                             </Button>
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
@@ -41,6 +45,32 @@
         <Border DockPanel.Dock="Top" Style="{StaticResource WarningBarStyle}" Margin="16,4" Visibility="{Binding HasNote, Converter={StaticResource BoolToVisibility}}">
             <TextBlock TextWrapping="Wrap" Text="{Binding Note}"/>
         </Border>
+        <CheckBox DockPanel.Dock="Top" Margin="18,4" Content="{l:T Tools.Mine.Hint}" IsChecked="{Binding HasTool}" Visibility="{Binding IsTool, Converter={StaticResource BoolToVisibility}}"/>
+        <!-- The note for the own car, and the one for all -->
+        <DockPanel DockPanel.Dock="Top" Margin="16,4" Visibility="{Binding HasCarText, Converter={StaticResource BoolToVisibility}}">
+            <TextBlock Style="{StaticResource GlyphStyle}" Text="&#xE804;" VerticalAlignment="Top" Margin="0,27,10,0" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
+            <StackPanel>
+                <TextBlock FontSize="12" Margin="0,0,0,2" Text="{Binding CarTextTitle, Mode=OneWay}" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                <TextBox x:Name="CarBox" AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="130" VerticalScrollBarVisibility="Auto" SpellCheck.IsEnabled="False"
+                         Text="{Binding CarText, UpdateSourceTrigger=PropertyChanged}" ToolTip="{l:T Own.Text.Hint}" AutomationProperties.Name="{Binding CarTextTitle}"/>
+            </StackPanel>
+        </DockPanel>
+        <TextBlock DockPanel.Dock="Top" FontSize="12" Margin="42,4,16,0" Text="{l:T Own.ForAll}" Foreground="{DynamicResource TextFillColorSecondaryBrush}">
+            <TextBlock.Style>
+                <Style TargetType="TextBlock">
+                    <Setter Property="Visibility" Value="Collapsed"/>
+                    <Style.Triggers>
+                        <MultiDataTrigger>
+                            <MultiDataTrigger.Conditions>
+                                <Condition Binding="{Binding IsForOwnCar}" Value="True"/>
+                                <Condition Binding="{Binding HasOwnText}" Value="True"/>
+                            </MultiDataTrigger.Conditions>
+                            <Setter Property="Visibility" Value="Visible"/>
+                        </MultiDataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </TextBlock.Style>
+        </TextBlock>
         <DockPanel DockPanel.Dock="Top" Margin="16,4" Visibility="{Binding HasOwnText, Converter={StaticResource BoolToVisibility}}">
             <TextBlock Style="{StaticResource GlyphStyle}" Text="&#xE70B;" VerticalAlignment="Top" Margin="0,9,10,0" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
             <TextBox x:Name="OwnBox" AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="130" VerticalScrollBarVisibility="Auto" SpellCheck.IsEnabled="False"

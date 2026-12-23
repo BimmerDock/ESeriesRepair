@@ -6,6 +6,7 @@ using ESeriesRepair.Controls;
 using ESeriesRepair.Core.Library;
 using ESeriesRepair.Core.Pages;
 using ESeriesRepair.Localization;
+using ESeriesRepair.Services;
 using ESeriesRepair.ViewModels;
 using Page = ESeriesRepair.Core.Pages.Page;
 using Row = ESeriesRepair.Core.Pages.Row;
@@ -82,6 +83,53 @@ public sealed class PrintTests : IDisposable
         string text = AppTests.OnWindowThread(() => TextOf(Printer.Build(job)));
         Assert.Contains(none.Choices.Single().Note!, text);
         Assert.Contains(several.Choices.Single().Note!, text);
+    }
+
+    [Fact]
+    public void A_value_is_never_printed_without_its_name()
+    {
+        static string Row(string name, string series, string value) => $"<ROW><ENTRY>{name}</ENTRY><ENTRY><VALIDITY><SERIES>{series}</SERIES></VALIDITY></ENTRY><ENTRY>{value}</ENTRY></ROW>";
+        var page = PageReader.Read($"""
+            <TIGHTENINGTORQUES><TABLE><TGROUP COLS="3"><COLSPEC COLNAME="1"/><COLSPEC COLNAME="2"/><COLSPEC COLNAME="3"/><TBODY>
+              {Row("<ADDRESS>1AZ</ADDRESS><RELATION><PARAGRAPH>Lid to frame</PARAGRAPH></RELATION>", "E30", "10 Nm")}{Row("", "E87", "20 Nm")}{Row("", "E87", "90°")}
+            </TBODY></TGROUP></TABLE></TIGHTENINGTORQUES>
+            """);
+        LibraryBuilder.Build(ista.Library, ista.Source, null, default);
+        var document = RepairLibrary.Open(ista.Library).Find("AZD-ONE")!;
+        var torque = PrintedJob.TorqueOf(Loaded(page), document, ["34 11 1AZ"], E87);
+        string text = AppTests.OnWindowThread(() => TextOf(Printer.Build(new PrintedJob(document, "E87", Loaded(new Page([])), [], [torque], [], []))));
+        Assert.DoesNotContain("10 Nm", text);
+        Assert.Contains("20 Nm", text);
+        Assert.Equal(2, text.Split("Lid to frame").Length);
+        Assert.Contains("1AZ", text);
+    }
+
+    [Fact]
+    public void A_worksheet_has_each_tool_once_and_the_missing_ones_first()
+    {
+        LibraryBuilder.Build(ista.Library, ista.Source, null, default);
+        var library = RepairLibrary.Open(ista.Library);
+        var job = library.Find("REP-JOB-A")!;
+        var page = LoadedPage.Read(library, job, E87, false);
+        SheetJob one = new(job, page), other = new(job with { Number = "3422000", Title = "Another" }, page);
+        var contents = SheetContents.Of(library, [one, other], [library.Find("AZD-TWO")!.Id], E87, 0);
+        var tool = Assert.Single(contents.Tools, t => t.Document.Key == "SWZ-TOOL");
+        Assert.Equal([one, other], tool.Jobs);
+        Assert.Equal(contents.Tools.Count, contents.Tools.Select(t => t.Document.Id).Distinct().Count());
+        Assert.Equal([one, other], Assert.Single(contents.Data).Jobs);
+        Assert.Equal("AZD-TWO", Assert.Single(contents.Choices).Target!.Key);
+
+        contents = contents with { Tools = [tool, new SheetTool(tool.Document with { Id = 99, Key = "SWZ-2", Title = "Spreader" }, [one])] };
+        var sheet = new Worksheet("E87", ["REP-JOB-A"], [], default) { Mileage = "210 000", Date = "today" };
+        string TextFor(bool withPages, params string[] mine) => AppTests.OnWindowThread(() => TextOf(new PrintedSheet("Blue E87", "ABC-123", sheet, contents, mine.ToHashSet(), withPages).Build()));
+        string plain = TextFor(false);
+        Assert.All(["ABC-123", "210 000", "today", "34 22 000 Another", "Puller"], t => Assert.Contains(t, plain));
+        Assert.DoesNotContain(Loc.T("Tools.Missing"), plain);
+        Assert.DoesNotContain("Undo the", plain);
+        string marked = TextFor(true, "SWZ-TOOL");
+        Assert.True(marked.IndexOf("Spreader", StringComparison.Ordinal) < marked.IndexOf("Puller", StringComparison.Ordinal));
+        Assert.Contains(Loc.T("Tools.Missing"), marked);
+        Assert.Equal(3, marked.Split("Undo the").Length);
     }
 
     [Fact]

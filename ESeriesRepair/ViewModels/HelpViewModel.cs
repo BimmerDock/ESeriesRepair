@@ -13,8 +13,8 @@ public sealed class HelpViewModel : ObservableObject
     /// <summary>Every item has its title under its key, and its text under the key with ".Text" added.</summary>
     internal static readonly (string Title, string[] Items)[] Contents =
     [
-        ("Help.Start", ["Help.ReadIn", "Help.Tis", "Help.Books", "Help.Contents", "Help.Laptop", "Help.Car", "Help.Details"]),
-        ("Help.Work", ["Help.Tree", "Help.Symptom", "Help.Search", "Help.Hungarian", "Help.Beside", "Help.Bar", "Help.Points", "Help.Own", "Help.Print"]),
+        ("Help.Start", ["Help.ReadIn", "Help.Tis", "Help.Books", "Help.Contents", "Help.Laptop", "Help.Car", "Help.Details", "Help.OwnCar"]),
+        ("Help.Work", ["Help.Tree", "Help.Symptom", "Help.Search", "Help.Hungarian", "Help.Beside", "Help.Bar", "Help.Points", "Help.Own", "Help.Tools", "Help.Sheet", "Help.Print"]),
         ("Help.Safe", ["Help.Check", "Help.Variant", "Help.Others", "Help.Unknown"]),
     ];
 

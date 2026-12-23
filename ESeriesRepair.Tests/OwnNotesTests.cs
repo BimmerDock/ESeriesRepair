@@ -114,6 +114,73 @@ public sealed class OwnNotesTests : IDisposable
         Assert.Equal(2, home.Notes.Count);
     }
 
+    static readonly OwnCar Blue = new("car-1", "Kék E46", new CarChoice("E46", "M54", new DateOnly(2003, 3, 1), BimmerDock.Ista.Steering.Left), "ABC-123");
+
+    [Fact]
+    public void Two_cars_of_a_type_are_kept_apart()
+    {
+        var notes = Open();
+        notes.Tick("J", "E46", ["one"], true, 2);
+        notes.Edit("E46", s => s with { Jobs = ["J"] });
+        // What was done for the type was meant for the first one
+        notes.Save(Blue, takeOver: "E46");
+        notes.Save(new OwnCar("car-2", "Another", new CarChoice("E46")), takeOver: "E46");
+        notes.Write("J", "car-1", "only the blue one");
+        notes.Write("J", "for both");
+        notes.Tick("J", "car-2", ["two"], true, 2);
+
+        var again = Open();
+        Assert.Equal(["Another", "Kék E46"], again.Cars.Select(c => c.Name));
+        Assert.Equal(Blue, again.Car("car-1"));
+        Assert.Equal(["one"], again.Job("J", "car-1")!.Done);
+        Assert.Equal(["two"], again.Job("J", "car-2")!.Done);
+        Assert.Null(again.Job("J", "E46"));
+        Assert.Equal(("only the blue one", "", "for both"), (again.TextFor("J", "car-1"), again.TextFor("J", "car-2"), again["J"].Text));
+        Assert.Equal(["J"], again.Sheet("car-1").Jobs);
+        Assert.Equal((0, 0), (again.Sheet("car-2").Jobs.Count, again.Sheet("E46").Jobs.Count));
+
+        again.RemoveCar("car-1");
+        Assert.Equal((1, 1, 0), (Open().Cars.Count, Open().Jobs.Count, Open().CarNotes.Count));
+        Assert.Equal("for both", Open()["J"].Text);
+    }
+
+    [Fact]
+    public void Cars_tools_and_worksheets_go_to_another_PC()
+    {
+        string file = Path.Combine(folder, "export.json");
+        var laptop = Open(Path.Combine(folder, "other.json"));
+        laptop.Save(Blue);
+        laptop.Write("A", "car-1", "from the laptop");
+        laptop.Have("T1", true);
+        laptop.Edit("E90", s => s with { Jobs = ["OLD"] });
+        laptop.Edit("car-1", s => s with { Jobs = ["A"], Mileage = "210 000" });
+        laptop.Export(file);
+
+        var home = Open();
+        home.Have("T2", true);
+        home.Edit("E90", s => s with { Jobs = ["NEW"] });
+        home.Import(file);
+        home.Import(file);
+        Assert.Equal(["T1", "T2"], home.Tools);
+        Assert.Equal(Blue, Assert.Single(home.Cars));
+        Assert.Equal("from the laptop", home.TextFor("A", "car-1"));
+        Assert.Equal(["NEW"], home.Sheet("E90").Jobs);
+        Assert.Equal("210 000", home.Sheet("car-1").Mileage);
+        home.Have("T1", false);
+        Assert.Equal(["T2"], Open().Tools);
+    }
+
+    [Fact]
+    public void Notes_of_the_first_versions_can_be_read()
+    {
+        File.WriteAllText(Home, """{ "Notes": { "A": { "IsStarred": true, "Text": "old" } }, "Jobs": [ { "Key": "A", "Car": "E46", "Done": [ "one" ], "Total": 3, "Changed": "2026-12-23T08:00:00Z" } ] }""");
+        var notes = Open();
+        Assert.Equal(("old", 1, 0), (notes["A"].Text, notes.Jobs.Count, notes.Cars.Count));
+        notes.Have("T", true);
+        Assert.Equal("old", Open()["A"].Text);
+        Assert.Empty(Directory.GetFiles(folder, "*damaged*"));
+    }
+
     // ---- What can be ticked off ----------------------------------------------------------------------------------
 
     static Paragraph Line(string text, PartMark? part = null) => new([new Text(text)]) { Part = part };

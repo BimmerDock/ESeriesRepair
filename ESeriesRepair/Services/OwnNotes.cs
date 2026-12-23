@@ -3,38 +3,33 @@ using System.Text.Json.Serialization;
 
 namespace ESeriesRepair.Services;
 
-/// <summary>What the reader added to a document.</summary>
-public sealed record OwnNote
-{
-    public bool IsStarred { get; init; }
-
-    public string Text { get; init; } = "";
-
-    [JsonIgnore]
-    public bool IsEmpty => !IsStarred && Text.Length == 0;
-}
-
-/// <summary>How far a job is on a car.</summary>
-/// <param name="Key">Of the document.</param>
-/// <param name="Car">"E46"; empty: no car was chosen.</param>
-/// <param name="Done">From <see cref="Core.Pages.JobPoints"/>.</param>
-/// <param name="Total">How many points the page had.</param>
-public sealed record StartedJob(string Key, string Car, IReadOnlyList<string> Done, int Total, DateTime Changed)
-{
-    [JsonIgnore]
-    public bool IsFinished => Done.Count >= Total;
-}
-
 /// <summary>
-/// Bookmarks, notes and ticked steps. They are the reader's own work, so they are not in the library, which can be replaced: they
+/// Bookmarks, notes, ticked steps, own cars, tools and worksheets. They are the reader's own work, so they are not in the library, which can be replaced: they
 /// have a file of their own. No text of BMW is in it, only the keys of the documents.
 /// </summary>
 /// <param name="path">Null: nothing is saved, for tests and tools.</param>
 public sealed class OwnNotes(string? path = null)
 {
-    sealed record Contents(Dictionary<string, OwnNote> Notes, List<StartedJob> Jobs);
+    /// <summary>The lists that are no parameters are missing in the files of version 0.2.</summary>
+    sealed record Contents(Dictionary<string, OwnNote> Notes, List<StartedJob> Jobs)
+    {
+        public List<OwnCar> Cars { get; init; } = [];
 
-    static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+        public List<CarNote> CarNotes { get; init; } = [];
+
+        public SortedSet<string> Tools { get; init; } = new(StringComparer.Ordinal);
+
+        public List<Worksheet> Sheets { get; init; } = [];
+
+        /// <summary>Nothing is missing in it, as it would be in any other JSON file.</summary>
+        [JsonIgnore]
+        public bool IsComplete => Notes != null && Jobs != null && Cars != null && CarNotes != null && Tools != null && Sheets != null
+            && Notes.Values.All(n => n?.Text != null) && Jobs.All(j => j is { Key: not null, Car: not null, Done: not null })
+            && Cars.All(c => c is { Id: not null, Name: not null, Plate: not null, Car.Chassis: not null }) && CarNotes.All(n => n is { Key: not null, Car: not null, Text: not null })
+            && Tools.All(t => t != null) && Sheets.All(s => s is { Car: not null, Jobs: not null, Chosen: not null, Plate: not null, Mileage: not null, Date: not null, Text: not null });
+    }
+
+    static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping, Converters = { new JsonStringEnumConverter() } };
 
     public const string Extension = ".json";
 
@@ -57,11 +52,27 @@ public sealed class OwnNotes(string? path = null)
 
     public IReadOnlyList<StartedJob> Jobs => contents.Jobs;
 
-    public bool IsEmpty => contents.Notes.Count == 0 && contents.Jobs.Count == 0;
+    /// <summary>By name.</summary>
+    public IReadOnlyList<OwnCar> Cars => contents.Cars;
+
+    public IReadOnlyList<CarNote> CarNotes => contents.CarNotes;
+
+    /// <summary>The keys of the special tools that the reader has.</summary>
+    public IReadOnlySet<string> Tools => contents.Tools;
+
+    public bool IsEmpty => contents.Notes.Count + contents.Jobs.Count + contents.Cars.Count + contents.CarNotes.Count + contents.Tools.Count + contents.Sheets.Count == 0;
 
     public OwnNote this[string key] => contents.Notes.GetValueOrDefault(key) ?? new OwnNote();
 
     public StartedJob? Job(string key, string car) => contents.Jobs.FirstOrDefault(j => j.Key == key && j.Car == car);
+
+    public OwnCar? Car(string id) => contents.Cars.FirstOrDefault(c => c.Id == id);
+
+    /// <summary>The note for this car alone; "" for none.</summary>
+    public string TextFor(string key, string car) => contents.CarNotes.FirstOrDefault(n => n.Key == key && n.Car == car)?.Text ?? "";
+
+    /// <summary>An empty one when there is none yet.</summary>
+    public Worksheet Sheet(string car) => contents.Sheets.FirstOrDefault(s => s.Car == car) ?? new Worksheet(car, [], [], default);
 
     public void Load()
     {
@@ -89,6 +100,71 @@ public sealed class OwnNotes(string? path = null)
             contents.Notes[key] = note;
     });
 
+    public void Write(string key, string car, string text) => Change(() => Put(new CarNote(key, car, text)));
+
+    void Put(CarNote note)
+    {
+        contents.CarNotes.RemoveAll(n => n.Key == note.Key && n.Car == note.Car);
+        if (note.Text.Length > 0)
+            contents.CarNotes.Add(note);
+    }
+
+    // ---- Cars, tools and worksheets ------------------------------------------------------------------------------
+
+    /// <summary>Adds a car or changes it.</summary>
+    /// <param name="takeOver">What was ticked and put on the worksheet under this name goes to the car: until now, there was no other place for it.</param>
+    public void Save(OwnCar car, string? takeOver = null) => Change(() =>
+    {
+        Put(car);
+        if (takeOver == null)
+            return;
+        for (int i = 0; i < contents.Jobs.Count; i++)
+        {
+            if (contents.Jobs[i].Car == takeOver)
+                contents.Jobs[i] = contents.Jobs[i] with { Car = car.Id };
+        }
+        if (Sheet(takeOver) is { IsEmpty: false } sheet)
+        {
+            contents.Sheets.Remove(sheet);
+            Put(sheet with { Car = car.Id });
+        }
+    });
+
+    void Put(OwnCar car)
+    {
+        contents.Cars.RemoveAll(c => c.Id == car.Id);
+        contents.Cars.Add(car);
+        contents.Cars.Sort((a, b) => string.Compare(a.Name, b.Name, StringComparison.CurrentCultureIgnoreCase));
+    }
+
+    /// <summary>With its ticks, notes and worksheet.</summary>
+    public void RemoveCar(string id) => Change(() =>
+    {
+        contents.Cars.RemoveAll(c => c.Id == id);
+        contents.Jobs.RemoveAll(j => j.Car == id);
+        contents.CarNotes.RemoveAll(n => n.Car == id);
+        contents.Sheets.RemoveAll(s => s.Car == id);
+    });
+
+    public void Have(string tool, bool isMine) => Change(() =>
+    {
+        if (isMine)
+            contents.Tools.Add(tool);
+        else
+            contents.Tools.Remove(tool);
+    });
+
+    public void Edit(string car, Func<Worksheet, Worksheet> change) => Change(() => Put(change(Sheet(car)) with { Car = car, Changed = DateTime.UtcNow }));
+
+    void Put(Worksheet sheet)
+    {
+        contents.Sheets.RemoveAll(s => s.Car == sheet.Car);
+        if (!sheet.IsEmpty)
+            contents.Sheets.Add(sheet);
+    }
+
+    // ---- Ticks ---------------------------------------------------------------------------------------------------
+
     /// <summary>Ticks steps off, or takes the ticks back.</summary>
     public void Tick(string key, string car, IReadOnlyList<string> points, bool isDone, int total) => Change(() =>
     {
@@ -112,7 +188,7 @@ public sealed class OwnNotes(string? path = null)
     public void Export(string target) => WriteFile(target, contents);
 
     /// <summary>
-    /// Adds what another PC has. Nothing of here is lost: where both have a note, both stay; of a job, the later state counts.
+    /// Adds what another PC has. Nothing of here is lost: where both have a note, both stay; of a job or a worksheet, the later state counts.
     /// </summary>
     /// <exception cref="InvalidDataException">It is no file of notes.</exception>
     public void Import(string source)
@@ -126,7 +202,7 @@ public sealed class OwnNotes(string? path = null)
                 contents.Notes[key] = new OwnNote
                 {
                     IsStarred = mine.IsStarred || note.IsStarred,
-                    Text = mine.Text.Contains(note.Text, StringComparison.Ordinal) ? mine.Text : note.Text.Contains(mine.Text, StringComparison.Ordinal) ? note.Text : $"{mine.Text}\n\n{note.Text}",
+                    Text = Both(mine.Text, note.Text),
                 };
             }
             foreach (var job in Enumerable.Reverse(other.Jobs))
@@ -134,7 +210,16 @@ public sealed class OwnNotes(string? path = null)
                 if (Job(job.Key, job.Car) is not { } mine || mine.Changed < job.Changed)
                     Put(job);
             }
+            foreach (var car in other.Cars.Where(c => Car(c.Id) == null))
+                Put(car);
+            foreach (var note in other.CarNotes)
+                Put(note with { Text = Both(TextFor(note.Key, note.Car), note.Text) });
+            contents.Tools.UnionWith(other.Tools);
+            foreach (var sheet in other.Sheets.Where(s => Sheet(s.Car).Changed < s.Changed))
+                Put(sheet);
         });
+
+        static string Both(string mine, string other) => mine.Contains(other, StringComparison.Ordinal) ? mine : other.Contains(mine, StringComparison.Ordinal) ? other : $"{mine}\n\n{other}";
     }
 
     void Change(Action change)
@@ -194,8 +279,7 @@ public sealed class OwnNotes(string? path = null)
         try
         {
             var read = JsonSerializer.Deserialize<Contents>(File.ReadAllText(source), JsonOptions);
-            // Any other JSON file would leave them out
-            if (read?.Notes == null || read.Jobs == null || read.Notes.Values.Any(n => n?.Text == null) || read.Jobs.Any(j => j?.Key == null || j.Car == null || j.Done == null))
+            if (read is not { IsComplete: true })
                 throw new InvalidDataException("No notes of ESeries Repair");
             return read;
         }

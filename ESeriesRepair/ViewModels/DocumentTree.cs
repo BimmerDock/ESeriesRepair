@@ -89,13 +89,13 @@ static class SymptomTree
 static class OwnTree
 {
     /// <summary>The keys as they are now, for another thread.</summary>
-    internal sealed record Keys(IReadOnlyList<StartedJob> Begun, IReadOnlyList<string> Starred, IReadOnlyList<string> Written);
+    internal sealed record Keys(IReadOnlyList<StartedJob> Begun, IReadOnlyList<string> Starred, IReadOnlyList<string> Written, IReadOnlyList<string> Tools);
 
-    public static readonly string[] Paths = ["Own.Begun", "Own.Starred", "Own.Written"];
+    public static readonly string[] Paths = ["Own.Begun", "Own.Starred", "Own.Written", "Own.Tools"];
 
     /// <param name="car">As in <see cref="StartedJob.Car"/>.</param>
     public static Keys Read(OwnNotes notes, string car) => new(notes.Jobs.Where(j => j.Car == car && !j.IsFinished).ToList(),
-        notes.Notes.Where(n => n.Value.IsStarred).Select(n => n.Key).ToList(), notes.Notes.Where(n => n.Value.Text.Length > 0).Select(n => n.Key).ToList());
+        notes.Notes.Where(n => n.Value.IsStarred).Select(n => n.Key).ToList(), notes.Notes.Where(n => n.Value.Text.Length > 0).Select(n => n.Key).Union(notes.CarNotes.Where(n => n.Car == car).Select(n => n.Key)).ToList(), notes.Tools.ToList());
 
     /// <param name="find">A document that is not in this library is left out.</param>
     public static IReadOnlyList<TreeNode> Of(Keys keys, Func<string, Document?> find, Func<Document, bool> take, HashSet<string> expanded, out int count)
@@ -107,6 +107,7 @@ static class OwnTree
             .Select(j => new TreeNode("", $"{j.Job.Done.Count}/{j.Job.Total}", $"{Labels.Number(j.Document!.Number)} {j.Document.Title}".Trim(), j.Document, [], expanded)).ToList());
         Add(Paths[1], Leaves(keys.Starred));
         Add(Paths[2], Leaves(keys.Written));
+        Add(Paths[3], Leaves(keys.Tools));
         count = all.Count;
         return tree;
 

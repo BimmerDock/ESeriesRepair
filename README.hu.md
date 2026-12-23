@@ -41,6 +41,10 @@ A régi BMW TIS mai gépen már nehezen fut, az ISTA pedig nagy és lassú, ha c
 - **Magyar keresés**: a kereső kb. 600 műhelyszót ért, ékezet nélkül is (féktárcsa, vízpumpa, olajfolyás), és angolul keresi meg a lapot.
 - **Kipipálható lépések** a munkáknál és az átvizsgálási lapokon; az app megjegyzi, hol tartasz. Kikapcsolható, és nyomtatva mindig az eredeti, üres
   négyzetek látszanak.
+- **Saját autók**: adj nevet az autódnak, és ha akarod, rendszámot. A pipái, jegyzetei és munkalapja külön vannak a többi ugyanilyen típustól.
+- **Munkalap**: gyűjts össze több munkát, és egyben látod az összes szerszámot, nyomatékot és adatot, mindegyiket egyszer. Rendszámmal, km-állással és
+  megjegyzéssel nyomtatható, a munkákkal együtt is.
+- **Megvan a szerszám**: jelöld be, melyik célszerszám van meg; a munkánál és a munkalapon látod, mi hiányzik.
 - **Saját könyvjelző és jegyzet** bármelyik laphoz. Nem a könyvtárban vannak, így az új beolvasás nem bántja őket, és másik gépre is átvihetők.
 - **Értékek a munka mellett**: kattints a szövegben egy nyomatékra, értékre vagy szerszámra, és jobb oldalt nyílik meg, a keresett
   sor kiemelésével. A munka nyitva marad.
@@ -80,7 +84,7 @@ exportálása* (például pendrive-ra), a másik gépen pedig *Könyvtár import
 | Billentyű | |
 |---|---|
 | Ctrl+K | keresés |
-| Ctrl+P | a munka nyomtatása az értékekkel |
+| Ctrl+P | a munka nyomtatása az értékekkel, vagy a munkalapé |
 | Alt+Balra | vissza |
 | Esc | kép, jobb oldali panel, keresés bezárása |
 | F1 | súgó |

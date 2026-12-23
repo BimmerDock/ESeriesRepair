@@ -11,6 +11,7 @@ public enum Section
 {
     Cars,
     Repair,
+    Sheet,
     Help,
     Settings,
     About,
@@ -28,7 +29,12 @@ public sealed partial class MainViewModel : ObservableObject
         {
             Workspace.Choose(car);
             Section = Section.Repair;
+        }, chooseOwn: car =>
+        {
+            Workspace.Choose(car);
+            Section = Section.Repair;
         });
+        Workspace.Sheet.Opened += _ => Section = Section.Repair;
         ImportCommand = new AsyncRelayCommand(ImportAsync, () => !IsBusy);
         AddTisCommand = new AsyncRelayCommand(AddTisAsync, () => !IsBusy);
         AddBooksCommand = new AsyncRelayCommand(AddBooksAsync, () => !IsBusy);
@@ -78,7 +84,7 @@ public sealed partial class MainViewModel : ObservableObject
         {
             if (!SetProperty(ref section, value))
                 return;
-            foreach (string name in new[] { nameof(IsCars), nameof(IsRepair), nameof(IsHelp), nameof(IsSettings), nameof(IsAbout) })
+            foreach (string name in new[] { nameof(IsCars), nameof(IsRepair), nameof(IsSheet), nameof(IsHelp), nameof(IsSettings), nameof(IsAbout) })
                 OnPropertyChanged(name);
             if (value == Section.Cars)
                 Cars.Refresh();
@@ -88,6 +94,8 @@ public sealed partial class MainViewModel : ObservableObject
     public bool IsCars { get => section == Section.Cars; set { if (value) Section = Section.Cars; } }
 
     public bool IsRepair { get => section == Section.Repair; set { if (value) Section = Section.Repair; } }
+
+    public bool IsSheet { get => section == Section.Sheet; set { if (value) Section = Section.Sheet; } }
 
     public bool IsSettings { get => section == Section.Settings; set { if (value) Section = Section.Settings; } }
 
